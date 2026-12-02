@@ -1,4 +1,5 @@
 import type { ScheduledTask, WorkScheduler } from "../scheduling/work.js";
+import { GitHubHTTPError } from "../github/reads.js";
 import {
   GitHubEventsUnavailableError,
   listenForPullRequestEvents,
@@ -21,7 +22,7 @@ export interface EventStreamOptions {
   report?: (kind: "connected" | "retry" | "unavailable", detail: string) => void;
 }
 
-// Bound local processes; gh-owned subscriptions can outlive their listeners.
+// Bound open connections; potentially shared subscriptions outlive their listeners.
 const maximumListeners = 20;
 const minimumRetryMs = 30000;
 const maximumRetryMs = 900000;
@@ -32,6 +33,7 @@ export class EventStreamService {
   private readonly listeners = new Map<string, Listener>();
   private readonly retries = new Map<string, Retry>();
   private readonly failures = new Map<string, string>();
+  private readonly unavailableResources = new Set<string>();
   private readonly cleanupFailures: unknown[] = [];
   private nextStartAt = 0;
   private stopped = false;
@@ -60,10 +62,12 @@ export class EventStreamService {
 
   tick(): number | undefined {
     if (this.stopped || this.unavailable || this.tracking.config.eventStreams !== true) return;
-    const selected = this.tracking.store
+    const active = this.tracking.store
       .prContexts()
-      .filter((pr) => pr.enabled && (pr.state === TrackingState.Watching || pr.state === TrackingState.Draining))
-      .slice(0, maximumListeners);
+      .filter((pr) => pr.enabled && (pr.state === TrackingState.Watching || pr.state === TrackingState.Draining));
+    const activeIds = new Set(active.map((pr) => pr.id));
+    for (const id of this.unavailableResources) if (!activeIds.has(id)) this.unavailableResources.delete(id);
+    const selected = active.filter((pr) => !this.unavailableResources.has(pr.id)).slice(0, maximumListeners);
     const ids = new Set(selected.map((pr) => pr.id));
     for (const [id, listener] of this.listeners) if (!ids.has(id)) listener.controller.abort();
     for (const id of this.retries.keys()) if (!ids.has(id)) this.retries.delete(id);
@@ -88,11 +92,16 @@ export class EventStreamService {
     const controller = new AbortController();
     const listener: Listener = { controller, work: Promise.resolve() };
     this.listeners.set(id, listener);
+    let attached = false;
     const hint = () => {
       if (this.stopped || controller.signal.aborted || this.listeners.get(id) !== listener || !this.eligible(id))
         return;
-      if (this.failures.delete(id)) this.options.report?.("connected", `${url}: event stream recovered`);
-      this.retries.delete(id);
+      // The first hint is attachment; only a subsequent event proves recovery from repeated disconnects.
+      if (attached) {
+        if (this.failures.delete(id)) this.options.report?.("connected", `${url}: event stream recovered`);
+        this.retries.delete(id);
+      }
+      attached = true;
       // Attach/reconnect hints close the no-replay gap; event payloads never become PR evidence.
       this.tracking.requestRefresh(id);
     };
@@ -102,7 +111,7 @@ export class EventStreamService {
         if (!controller.signal.aborted) throw new Error("GitHub event stream ended; polling remains active");
       })
       .catch((error: unknown) => {
-        // The transport resolves normal cancellation only after the child exits.
+        // Normal cancellation resolves after the stream is closed.
         if (this.stopped || controller.signal.aborted) {
           this.cleanupFailures.push(error);
           this.unavailable = true;
@@ -116,16 +125,21 @@ export class EventStreamService {
         }
         const reason = error instanceof Error ? error.message : "GitHub event stream failed";
         if (error instanceof GitHubEventsUnavailableError) {
-          this.unavailable = true;
-          for (const current of this.listeners.values()) current.controller.abort();
+          if (error.scope === "account") {
+            this.unavailable = true;
+            for (const current of this.listeners.values()) current.controller.abort();
+          } else this.unavailableResources.add(id);
           this.options.report?.(
             "unavailable",
-            `${reason}; polling remains active. Restart Octo after resolving access.`,
+            `${url}: ${reason}; polling remains active. Restart Octo after resolving access.`,
           );
           return;
         }
         const delay = Math.min(maximumRetryMs, (this.retries.get(id)?.delay ?? minimumRetryMs / 2) * 2);
-        this.retries.set(id, { at: this.now() + delay, delay });
+        this.retries.set(id, {
+          at: Math.max(this.now() + delay, error instanceof GitHubHTTPError ? (error.retryAtMs ?? 0) : 0),
+          delay,
+        });
         if (this.failures.get(id) !== reason) {
           this.failures.set(id, reason);
           this.options.report?.("retry", `${url}: ${reason}; retry scheduled, polling remains active`);

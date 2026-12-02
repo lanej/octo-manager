@@ -38,7 +38,7 @@ After owner assessment, the regular merge scheduler can proceed once Linux and t
 
 ## Shared scheduler and cached views
 
-The coordinator owns one scheduler and one timer for capability deadlines and input changes. Tracking, notifications and merge reconciliation register work with that scheduler and retain their eligibility and freshness rules. The dashboard heartbeat defaults to five seconds and does not drive capability polling. GitHub evidence reads and mutations, including pagination, logs, GraphQL and merge operations, pass through the shared dispatch gate. Optional Event Streams use the GitHub CLI's separate connection and subscription management described below.
+The coordinator owns one scheduler and one timer for capability deadlines and input changes. Tracking, notifications and merge reconciliation register work with that scheduler and retain their eligibility and freshness rules. The dashboard heartbeat defaults to five seconds and does not drive capability polling. GitHub evidence reads and mutations, including pagination, logs, GraphQL and merge operations, pass through the shared dispatch gate. Optional Event Streams use the same gate for subscription requests and stream connections.
 
 Optional failure-log enrichment has a five-second total budget, including queue wait. If it expires, the notification proceeds with its evidence link and no excerpt.
 
@@ -64,19 +64,19 @@ The GitHub dashboard shows cadence, queued/in-flight requests, next dispatch and
 
 ## GitHub Event Streams
 
-Set `"eventStreams": true` in `config.json` and restart the coordinator to receive change hints for actively watched and draining PRs. The default is off. This requires GitHub CLI 2.105.0 or later, authentication through `gh`, and [Event Streams preview access](https://docs.github.com/en/integrations/how-tos/using-github-event-streams) for that account on GitHub.com.
+Set `"eventStreams": true` in `config.json` and restart the coordinator to receive change hints for actively watched and draining PRs. The default is off. This requires Octo's existing GitHub authentication and [Event Streams preview access](https://docs.github.com/en/integrations/how-tos/using-github-event-streams) for that account on GitHub.com. The shared Octokit client obtains credentials through the existing `gh auth token` integration; event ingestion does not require the CLI's `gh event` commands or a particular CLI release.
 
 ```json
 {"eventStreams":true}
 ```
 
-The coordinator supervises `gh event listen --follow` for reviews, PR lifecycle changes, head changes, merge conflicts, and completed check suites. Each event and stream attachment queues the existing PR refresh. Notifications carry no review or merge authority: Octo fetches current evidence and applies its ordinary policies. Multiple hints coalesce; a hint received during a read queues one follow-up after that read, respecting request pacing and cooldowns.
+Octokit creates subscriptions and opens authenticated streaming responses for reviews, PR lifecycle changes, head changes, merge conflicts, and completed check suites. Platform streams decode UTF-8, and the `eventsource-parser` library handles SSE framing, comments, and bounded buffering. Each event and stream attachment queues the existing PR refresh. Notifications carry no review or merge authority: Octo fetches current evidence and applies its ordinary policies. Multiple hints coalesce; a hint received during a read queues one follow-up after that read, respecting request pacing and cooldowns.
 
-Periodic polling remains active because streams have no replay, may deliver duplicates or out-of-order events, and do not cover ordinary PR conversation comments or REST commit statuses. Check-suite completion does not establish that every required check passed. The CLI reconnects and renews expired subscriptions; attachment hints refresh any state missed during a gap.
+Periodic polling remains active because streams have no replay, may deliver duplicates or out-of-order events, and do not cover ordinary PR conversation comments or REST commit statuses. Check-suite completion does not establish that every required check passed. The coordinator reconnects through its work scheduler; the subscription API reuses an existing subscription or creates a replacement after expiry. Attachment hints refresh any state missed during a gap.
 
-At most 20 active PRs receive listeners, in enrollment order; remaining PRs retain polling. Initial listener starts and process retries use the shared work scheduler, the configured request spacing, and known REST cooldowns. Unexpected process failures retry from 30 seconds up to 15 minutes. Missing or unsupported `gh`, authentication failures, or unavailable preview access disable event listeners for that coordinator session, with an Activity entry; polling continues. Restart Octo after correcting access. Untracking or archiving a PR closes its listener, and coordinator shutdown aborts and joins all listener processes.
+At most 20 active PRs receive listeners, in enrollment order; remaining PRs retain polling. Initial connections and retries use the shared work scheduler, the configured request spacing, and known REST cooldowns. Unexpected stream failures retry from 30 seconds up to 15 minutes. Authentication rejection or unavailable preview access disables event listeners for that coordinator session, with an Activity entry; a missing or forbidden PR disables only that PR's listener. Polling continues. Restart Octo after correcting access. Untracking or archiving a PR closes its stream, and coordinator shutdown aborts and joins active listeners.
 
-The CLI manages its own network traffic, including reconnects; that traffic is outside Octo's SDK request gate and quota counters. GitHub limits active subscriptions per account and expires them after 24 hours. Closing a listener leaves its subscription to expire or be reused by `gh`; Octo does not delete subscriptions that another client may share. Account subscription exhaustion leaves polling available while listener retries remain bounded.
+Subscription requests and stream handshakes share Octo's SDK authentication, dispatch gate, quota counters, and cooldowns. The gate is released once stream headers arrive; an open stream does not hold a dispatch slot or prevent ordinary reads. GitHub limits active subscriptions per account and expires them after 24 hours. Closing a listener leaves its subscription to expire or be reused; Octo does not delete subscriptions that another client may share. Account subscription exhaustion leaves polling available while listener retries remain bounded.
 
 ## Dashboard forecast
 

@@ -162,7 +162,7 @@ test("event streams require explicit configuration and shutdown joins active lis
   }
 });
 
-test("transient listener failures back off while ordinary polling and cooldowns remain effective", async () => {
+test("attachments followed by disconnects back off while ordinary polling and cooldowns remain effective", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-event-retry-"));
   let now = 0;
   let attempts = 0;
@@ -176,8 +176,9 @@ test("transient listener failures back off while ordinary polling and cooldowns 
   });
   const reports: string[] = [];
   const streams = new EventStreamService(tracking, () => now, {
-    listen: () => {
+    listen: (_url, hint) => {
       attempts++;
+      hint();
       return Promise.reject(new Error("Connection interrupted"));
     },
     notBefore: () => notBefore,
@@ -202,6 +203,9 @@ test("transient listener failures back off while ordinary polling and cooldowns 
     tracking.tick();
     await settle();
     assert.equal(store.tracking.observationHead(pr.id), "polled-at-60000");
+    const nextRetry = streams.tick();
+    await settle();
+    assert.equal(nextRetry, 90000, "a successful handshake alone must not reset reconnect backoff");
     notBefore = 120000;
     assert.equal(streams.tick(), 120000);
     now = 120000;
@@ -256,6 +260,51 @@ test("unavailable Event Streams stop subscription attempts and preserve polling"
   }
 });
 
+test("a forbidden PR stops only its listener while other PRs receive events and polling continues", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "octo-event-access-"));
+  let now = 0;
+  const store = new Store(directory, () => now);
+  const config = defaultTrackingConfig();
+  config.eventStreams = true;
+  const forbidden = store.tracking.track(url, owner);
+  const availableUrl = "https://github.com/owner/repo/pull/2";
+  store.tracking.track(availableUrl, owner);
+  const tracking = new TrackingService(store.tracking, config, () => now, {
+    read: () => Promise.resolve(observation("polling-survived")),
+  });
+  const available = heldListener();
+  let failures = 0;
+  const streams = new EventStreamService(tracking, () => now, {
+    listen: (resource, hint, signal) => {
+      if (resource === url) {
+        failures++;
+        return Promise.reject(new GitHubEventsUnavailableError("Forbidden", "resource"));
+      }
+      return available.listen(resource, hint, signal);
+    },
+  });
+  try {
+    streams.tick();
+    await settle();
+    now = 2000;
+    streams.tick();
+    await settle();
+    assert.equal(available.connections[0]?.url, availableUrl);
+    now = 3600000;
+    streams.tick();
+    tracking.tick();
+    await settle();
+    assert.equal(failures, 1, "resource access denial must not retry until eligibility changes or restart");
+    assert.equal(available.connections[0]?.signal.aborted, false);
+    assert.equal(store.tracking.observationHead(forbidden.id), "polling-survived");
+  } finally {
+    await streams.close();
+    await tracking.close();
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("subscription admission is paced, bounded and releases capacity when tracking ends", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-event-capacity-"));
   let now = 0;
@@ -296,7 +345,7 @@ test("subscription admission is paced, bounded and releases capacity when tracki
   }
 });
 
-test("unconfirmed listener termination prevents successful coordinator cleanup", async () => {
+test("unconfirmed stream cleanup prevents successful coordinator cleanup", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-event-cleanup-"));
   const store = new Store(directory);
   const config = defaultTrackingConfig();
@@ -309,7 +358,7 @@ test("unconfirmed listener termination prevents successful coordinator cleanup",
         signal.addEventListener(
           "abort",
           () => {
-            reject(new Error("Child termination is unconfirmed"));
+            reject(new Error("Stream closure is unconfirmed"));
           },
           { once: true },
         );

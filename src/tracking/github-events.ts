@@ -1,6 +1,8 @@
-import { spawn } from "node:child_process";
+import { EventSourceParserStream, ParseError } from "eventsource-parser/stream";
 import { canonicalPR } from "../github/pr-identity.js";
+import { githubReads, GitHubHTTPError, GitHubRateLimitError, type GitHubReads } from "../github/reads.js";
 
+/** The first hint marks attachment; later hints mark events. Normal cancellation closes the stream and resolves. */
 export type PullRequestEventListener = (url: string, onHint: () => void, signal: AbortSignal) => Promise<void>;
 
 const eventTypes = [
@@ -10,199 +12,180 @@ const eventTypes = [
   "com.github.pull_request.merge_conflict.v1",
   "com.github.pull_request.check_suite.status.changed.v1",
 ];
-const maxLineLength = 65536;
+const maximumEventSize = 65536;
 
 export class GitHubEventsUnavailableError extends Error {
-  constructor(message = "GitHub event streams are unavailable") {
+  constructor(
+    message = "GitHub event streams are unavailable",
+    readonly scope: "account" | "resource" = "account",
+  ) {
     super(message);
     this.name = "GitHubEventsUnavailableError";
   }
 }
 
+class EventStreamError extends Error {}
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function eventHint(line: string): boolean {
-  let value: unknown;
+function json(value: string): unknown {
   try {
-    value = JSON.parse(line);
+    return JSON.parse(value) as unknown;
   } catch {
-    return false;
+    return undefined;
   }
-  return (
-    record(value) &&
-    value["specversion"] === "1.0" &&
-    typeof value["id"] === "string" &&
-    value["id"] !== "" &&
-    typeof value["source"] === "string" &&
-    value["source"] !== "" &&
-    typeof value["type"] === "string" &&
-    eventTypes.includes(value["type"])
-  );
 }
 
-function unavailable(line: string): GitHubEventsUnavailableError | undefined {
-  if (/unknown command ["'](?:event|listen)["']|unknown flag: --(?:resource|event|follow)/iu.test(line))
-    return new GitHubEventsUnavailableError("GitHub event streams require gh 2.105.0 or later");
-  if (/event subscriptions are not enabled for this account/iu.test(line))
-    return new GitHubEventsUnavailableError("GitHub Event Streams preview is not enabled for this account");
-  if (/gh auth login|authentication required|HTTP 401|bad credentials|not logged into any GitHub hosts/iu.test(line))
-    return new GitHubEventsUnavailableError("GitHub event streams require valid gh authentication");
+function unavailable(error: GitHubHTTPError): GitHubEventsUnavailableError | undefined {
+  if (error.status === 401)
+    return new GitHubEventsUnavailableError("GitHub event streams require valid GitHub authentication");
+  if (error.status === 403) {
+    const body = json(error.responseBody ?? "");
+    const preview =
+      record(body) &&
+      ((typeof body["message"] === "string" &&
+        /event subscriptions are not enabled for this account/iu.test(body["message"])) ||
+        (Array.isArray(body["errors"]) &&
+          body["errors"].some(
+            (entry: unknown) =>
+              record(entry) && entry["resource"] === "EventSubscription" && entry["code"] === "not_enabled",
+          )));
+    return new GitHubEventsUnavailableError(
+      preview
+        ? "GitHub Event Streams preview is not enabled for this account"
+        : "GitHub event stream access is forbidden for this pull request",
+      preview ? "account" : "resource",
+    );
+  }
+  if (error.status === 404)
+    return new GitHubEventsUnavailableError("GitHub event stream resource is unavailable", "resource");
   return undefined;
 }
 
-function lines(consume: (line: string) => void): { write: (chunk: string) => void; end: () => void } {
-  let pending = "";
-  return {
-    write(chunk) {
-      let offset = 0;
-      while (offset < chunk.length) {
-        const newline = chunk.indexOf("\n", offset);
-        const end = newline < 0 ? chunk.length : newline;
-        if (pending.length + end - offset > maxLineLength)
-          throw new Error("GitHub event stream exceeded the line limit");
-        pending += chunk.slice(offset, end);
-        if (newline < 0) return;
-        consume(pending);
-        pending = "";
-        offset = newline + 1;
-      }
-    },
-    end() {
-      if (pending !== "") consume(pending);
-      pending = "";
-    },
+async function openStream(
+  client: Pick<GitHubReads, "post" | "stream">,
+  resource: string,
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // POST reuses the same subscription until expiry, so reconnects need no local subscription registry.
+    const subscription = await client.post(
+      "event-subscriptions",
+      { resource_url: resource, event_types: eventTypes },
+      signal,
+    );
+    if (
+      !record(subscription) ||
+      typeof subscription["id"] !== "string" ||
+      subscription["id"] === "" ||
+      subscription["id"].length > 256
+    )
+      throw new EventStreamError("Invalid GitHub event subscription response");
+    try {
+      // Keep credentials on the fixed GitHub API origin, regardless of URLs in provider payloads.
+      return await client.stream(`event-subscriptions/${encodeURIComponent(subscription["id"])}/events`, signal);
+    } catch (error) {
+      if (!(error instanceof GitHubHTTPError && error.status === 404 && attempt === 0)) throw error;
+      // A reused subscription may expire between POST and GET; recreate once before giving up.
+    }
+  }
+  throw new EventStreamError("GitHub event subscription could not be opened");
+}
+
+async function consumeEvents(
+  body: ReadableStream<Uint8Array<ArrayBuffer>>,
+  onHint: () => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const decoder = new TextDecoderStream();
+  const parser = new EventSourceParserStream({ maxBufferSize: maximumEventSize });
+  // Keep the pipe promises so returning from a failed parser also joins upstream body cancellation.
+  const piping = Promise.allSettled([
+    body.pipeTo(decoder.writable, { signal }),
+    decoder.readable.pipeTo(parser.writable, { signal }),
+  ]);
+  const reader = parser.readable.getReader();
+  const hint = () => {
+    if (signal.aborted) return;
+    try {
+      onHint();
+    } catch {
+      throw new EventStreamError("GitHub event refresh callback failed");
+    }
   };
+  let failure: { cause: unknown } | undefined;
+  try {
+    hint();
+    while (!signal.aborted) {
+      const next = await reader.read();
+      if (next.done) throw new EventStreamError("GitHub event stream disconnected");
+      const event = next.value;
+      // The parser bounds retained fragments; a complete event in one chunk needs its own limit.
+      if (Buffer.byteLength(event.data) > maximumEventSize)
+        throw new EventStreamError("GitHub event stream exceeded the event size limit");
+      const value = json(event.data);
+      if (event.event === "github.stream.end") {
+        if (record(value) && value["outcome"] === "subscription_ended")
+          throw new EventStreamError("GitHub event subscription ended");
+        if (record(value) && value["outcome"] === "reconnect")
+          throw new EventStreamError("GitHub event stream requested reconnection");
+        throw new EventStreamError("GitHub event stream ended with an unknown outcome");
+      }
+      if (
+        record(value) &&
+        value["specversion"] === "1.0" &&
+        typeof value["id"] === "string" &&
+        value["id"] !== "" &&
+        typeof value["source"] === "string" &&
+        value["source"] !== "" &&
+        value["type"] === event.event &&
+        eventTypes.includes(event.event ?? "")
+      )
+        hint();
+    }
+  } catch (error) {
+    failure = { cause: error };
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // An already-errored reader rejects cancellation with its original read/abort failure.
+      if (failure === undefined && !signal.aborted)
+        failure = { cause: new EventStreamError("GitHub event stream cleanup could not be confirmed") };
+    } finally {
+      reader.releaseLock();
+      await piping;
+    }
+  }
+  if (failure !== undefined) throw failure.cause;
 }
 
 /**
- * Delivers refresh hints, including each stream attachment; it never applies event payloads.
- * gh owns subscription requests and reconnects outside the SDK dispatcher. The caller bounds
- * listener admission and keeps authoritative reads behind the existing request scheduler.
- * Cancellation joins the child; an unconfirmed forced stop rejects rather than hanging shutdown.
+ * Uses the shared Octokit client for authenticated subscriptions and streaming requests.
+ * The SSE library owns framing; the coordinator owns retries and current-state refreshes.
+ * Every attachment emits a hint because GitHub does not replay events missed while disconnected.
  */
 export function createPullRequestEventListener(
-  command: {
-    executable: string;
-    args?: readonly string[];
-    env?: NodeJS.ProcessEnv;
-    killAfterMs?: number;
-  } = { executable: "gh" },
+  client: Pick<GitHubReads, "post" | "stream"> = githubReads,
 ): PullRequestEventListener {
-  const killAfterMs = command.killAfterMs ?? 1000;
-  if (!Number.isFinite(killAfterMs) || killAfterMs < 1)
-    throw new Error("GitHub event child termination deadline must be positive");
   return async (url, onHint, signal) => {
     if (signal.aborted) return;
-    const resource = canonicalPR(url);
-    const child = spawn(
-      command.executable,
-      [...(command.args ?? []), "event", "listen", "--resource", resource, "--follow", "--event", eventTypes.join(",")],
-      {
-        stdio: ["ignore", "pipe", "pipe"],
-        env: { ...(command.env ?? process.env), GH_PROMPT_DISABLED: "1", NO_COLOR: "1", GH_FORCE_TTY: "" },
-      },
-    );
-    await new Promise<void>((resolve, reject) => {
-      let failure: Error | undefined;
-      let stopped = false;
-      let settled = false;
-      let killTimer: ReturnType<typeof setTimeout> | undefined;
-      let joinTimer: ReturnType<typeof setTimeout> | undefined;
-      const finish = (code: number | null, exitSignal: NodeJS.Signals | null) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(killTimer);
-        clearTimeout(joinTimer);
-        signal.removeEventListener("abort", cancel);
-        if (failure) reject(failure);
-        else if (signal.aborted) resolve();
-        else if (code === 4)
-          reject(new GitHubEventsUnavailableError("GitHub event streams require valid gh authentication"));
-        else reject(new Error(`GitHub event listener exited unexpectedly (${exitSignal ?? `status ${String(code)}`})`));
-      };
-      const stop = (error?: Error) => {
-        failure ??= error;
-        if (stopped || settled) return;
-        stopped = true;
-        child.kill("SIGTERM");
-        killTimer = setTimeout(() => {
-          child.kill("SIGKILL");
-          child.stdout.destroy();
-          child.stderr.destroy();
-          joinTimer = setTimeout(() => {
-            failure = new Error("Could not confirm GitHub event listener termination after SIGKILL");
-            child.unref();
-            finish(null, null);
-          }, killAfterMs);
-        }, killAfterMs);
-      };
-      const cancel = () => {
-        stop();
-      };
-      const hint = () => {
-        if (stopped || signal.aborted) return;
-        try {
-          onHint();
-        } catch {
-          stop(new Error("GitHub event refresh callback failed"));
-        }
-      };
-      const stdout = lines((line) => {
-        if (eventHint(line)) hint();
-      });
-      const stderr = lines((line) => {
-        const error = unavailable(line);
-        if (error) stop(error);
-        else if (line.trim() === "Listening for events.") hint();
-      });
-      for (const [stream, reader] of [
-        [child.stdout, stdout],
-        [child.stderr, stderr],
-      ] as const) {
-        // Node's decoder retains incomplete UTF-8 characters between pipe chunks.
-        stream.setEncoding("utf8");
-        stream.on("data", (chunk: unknown) => {
-          if (stopped || settled) return;
-          try {
-            if (typeof chunk !== "string") throw new Error("Invalid GitHub event stream chunk");
-            reader.write(chunk);
-          } catch {
-            stop(new Error("GitHub event stream exceeded the line limit or could not be read"));
-          }
-        });
-        stream.once("end", () => {
-          if (!stopped && !settled) reader.end();
-        });
-        stream.once("error", () => {
-          stop(new Error("GitHub event stream could not be read"));
-        });
-      }
-      child.once("error", (error: unknown) => {
-        const missing = record(error) && ["ENOENT", "EACCES"].includes(String(error["code"]));
-        stop(
-          missing
-            ? new GitHubEventsUnavailableError("GitHub CLI executable is unavailable; install gh 2.105.0 or later")
-            : new Error("GitHub event listener process failed"),
-        );
-      });
-      child.once("exit", () => {
-        // A descendant retaining a pipe must not hold the listener open after its child exits.
-        if (stopped) {
-          child.stdout.destroy();
-          child.stderr.destroy();
-        } else {
-          joinTimer = setTimeout(() => {
-            child.stdout.destroy();
-            child.stderr.destroy();
-          }, killAfterMs);
-        }
-      });
-      child.once("close", finish);
-      signal.addEventListener("abort", cancel, { once: true });
-      if (signal.aborted) cancel();
-    });
+    const controller = new AbortController();
+    const active = AbortSignal.any([signal, controller.signal]);
+    try {
+      const body = await openStream(client, canonicalPR(url), active);
+      await consumeEvents(body, onHint, active);
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof GitHubHTTPError) throw unavailable(error) ?? error;
+      if (error instanceof GitHubRateLimitError || error instanceof EventStreamError) throw error;
+      if (error instanceof ParseError) throw new Error("GitHub event stream exceeded the parser buffer limit");
+      throw new Error("GitHub event stream could not be read; check authentication, access and connectivity");
+    } finally {
+      controller.abort();
+    }
   };
 }
 
