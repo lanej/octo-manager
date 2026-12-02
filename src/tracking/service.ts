@@ -50,6 +50,7 @@ export class TrackingService {
   private refreshes = new Map<string, Promise<unknown>>();
   private refreshTriggers = new Map<string, "manual" | "poll">();
   private refreshEpochs = new Map<string, number>();
+  private refreshFollowups = new Map<string, number>();
   private pollStates = new Map<string, PollState>();
   private githubRetryAt = 0;
   private deliveryBusy = false;
@@ -175,6 +176,7 @@ export class TrackingService {
     if (this.stopped) throw new Error("Coordinator is stopping");
     if (this.refreshes.has(pr.id)) {
       this.refreshTriggers.set(pr.id, "manual");
+      this.refreshFollowups.set(pr.id, pr.trackingEpoch);
       return;
     }
     const old = this.pollState(pr.id);
@@ -249,6 +251,7 @@ export class TrackingService {
     this.refreshControllers.set(p.id, controller);
     this.refreshTriggers.set(p.id, trigger);
     let observed: ObservationInput | undefined;
+    let observedEpoch: number | undefined;
     let deferredReason: string | undefined;
     const priorReason = this.pollState(p.id)?.deferredReason ?? p.lastRefreshError?.message;
     const work = (async () => {
@@ -266,6 +269,7 @@ export class TrackingService {
           const accepted = this.store.observe(p.id, input, this.config, p.trackingEpoch);
           if (accepted.observation?.id !== current.observation?.id) {
             observed = input;
+            observedEpoch = accepted.trackingEpoch;
             if (priorReason !== undefined) this.store.refreshOutcome(p.id, "recovered", priorReason);
           }
         }
@@ -289,7 +293,17 @@ export class TrackingService {
             this.config.polling?.activeMaximumMs ?? defaultPollPolicy.activeMaximumMs,
           ),
         };
-        this.savePoll(p.id, {
+        const current = this.store.prContext(p.id);
+        const requestedEpoch = this.refreshFollowups.get(p.id);
+        this.refreshFollowups.delete(p.id);
+        // A late hint can be newer than this response. Carry it across the response's
+        // own lifecycle transition, but not a superseded enrollment.
+        const followup =
+          current.enabled &&
+          requestedEpoch !== undefined &&
+          (requestedEpoch === current.trackingEpoch ||
+            (requestedEpoch === p.trackingEpoch && observedEpoch === current.trackingEpoch));
+        const next = {
           ...schedulePoll(
             this.pollState(p.id),
             p.trackingEpoch,
@@ -300,8 +314,13 @@ export class TrackingService {
             this.githubRetryAt,
           ),
           ...(deferredReason === undefined ? {} : { deferredReason }),
-        });
-        if (this.stopped) {
+        };
+        if (followup) {
+          next.epoch = current.trackingEpoch;
+          next.nextAt = Math.max(this.now(), this.githubRetryAt);
+        }
+        this.savePoll(p.id, next, followup);
+        if (this.stopped && current.enabled) {
           const interrupted = this.options.schedules?.get(`tracking:${p.id}`);
           if (interrupted)
             this.options.schedules?.save({

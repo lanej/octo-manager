@@ -154,6 +154,122 @@ test("the real tracker skips unchanged PRs until their schedule is due and refre
   }
 });
 
+test("refresh hints during a read coalesce into one prompt observation of the latest head", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "octo-poll-followup-"));
+  let now = 1000,
+    reads = 0;
+  const store = new Store(directory, () => now),
+    config = defaultTrackingConfig();
+  config.endpoints = {};
+  const pr = store.tracking.track(url, { harness: "codex", endpoint: "local", sessionId: "followup" });
+  const pending = Promise.withResolvers<ObservationInput>();
+  const service = new TrackingService(store.tracking, config, () => now, {
+    schedules: store.schedules,
+    read: () => {
+      reads++;
+      return reads === 1 ? pending.promise : Promise.resolve({ ...observation("latest-head"), observedAt: now });
+    },
+  });
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+  try {
+    service.requestRefresh(pr.id);
+    service.tick();
+    service.requestRefresh(pr.id);
+    service.requestRefresh(pr.id);
+    pending.resolve(observation("earlier-head"));
+    await settle();
+    assert.equal(store.tracking.pr(pr.id).observation?.headSha, "earlier-head");
+
+    service.tick();
+    await settle();
+    assert.equal(store.tracking.pr(pr.id).observation?.headSha, "latest-head");
+    assert.equal(reads, 2);
+    service.tick();
+    await settle();
+    assert.equal(reads, 2);
+    assert.equal(store.schedules.get(`tracking:${pr.id}`)?.dueAtMs, now + 60000);
+
+    now += 60000;
+    service.tick();
+    await settle();
+    assert.equal(store.schedules.get(`tracking:${pr.id}`)?.dueAtMs, now + 120000);
+  } finally {
+    pending.resolve(observation("earlier-head"));
+    await service.close();
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+for (const transition of ["rate limit", "disable", "reenrollment", "archive", "shutdown"] as const)
+  test(`an in-flight refresh hint respects ${transition}`, async () => {
+    const directory = await mkdtemp(join(tmpdir(), "octo-poll-followup-fence-"));
+    let now = 1000,
+      reads = 0;
+    const retryAt = 121000;
+    const store = new Store(directory, () => now),
+      config = defaultTrackingConfig();
+    config.endpoints = {};
+    const owner = { harness: "codex", endpoint: "local", sessionId: "followup-fence" };
+    const pr = store.tracking.track(url, owner);
+    if (transition === "archive") store.tracking.observe(pr.id, { ...observation(), lifecycle: "closed" }, config);
+    const pending = Promise.withResolvers<ObservationInput>();
+    const service = new TrackingService(store.tracking, config, () => now, {
+      schedules: store.schedules,
+      read: () => {
+        reads++;
+        return reads === 1 ? pending.promise : Promise.resolve({ ...observation("latest-head"), observedAt: now });
+      },
+    });
+    const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+    try {
+      const first = service.refresh(pr.id, "poll");
+      service.requestRefresh(pr.id);
+      if (transition === "disable" || transition === "reenrollment") store.tracking.untrack(pr.id);
+      if (transition === "reenrollment") {
+        store.tracking.track(url, owner);
+        service.requestRefresh(pr.id);
+      }
+      const shutdown = transition === "shutdown" ? service.close() : undefined;
+      if (transition === "rate limit") pending.reject(new GitHubRateLimitError(retryAt));
+      else pending.resolve({ ...observation("earlier-head"), lifecycle: transition === "archive" ? "closed" : "open" });
+      await first;
+      await shutdown;
+
+      if (transition === "disable" || transition === "shutdown") {
+        service.tick();
+        await settle();
+        assert.equal(store.tracking.pr(pr.id).observation, undefined);
+        assert.equal(reads, 1);
+        if (transition === "disable") {
+          assert.equal(store.tracking.pr(pr.id).state, TrackingState.Disabled);
+          assert.equal(store.schedules.get(`tracking:${pr.id}`)?.state, ScheduleState.Deferred);
+        } else assert.equal(store.schedules.get(`tracking:${pr.id}`)?.state, ScheduleState.Queued);
+        return;
+      }
+      if (transition === "rate limit") {
+        assert.equal(store.schedules.get(`tracking:${pr.id}`)?.dueAtMs, retryAt);
+        service.tick();
+        await settle();
+        assert.equal(store.tracking.pr(pr.id).observation, undefined);
+        assert.equal(reads, 1);
+        now = retryAt;
+      }
+      if (transition === "archive") assert.equal(store.tracking.pr(pr.id).state, TrackingState.Archived);
+      if (transition === "reenrollment") assert.equal(store.tracking.pr(pr.id).observation, undefined);
+      service.tick();
+      await settle();
+      assert.equal(store.tracking.pr(pr.id).observation?.headSha, "latest-head");
+      assert.equal(store.tracking.pr(pr.id).state, TrackingState.Watching);
+      assert.equal(reads, 2);
+    } finally {
+      pending.resolve(observation("earlier-head"));
+      await service.close();
+      store.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
 test("idle tracking schedule reads stay bounded by active PRs and see freshly queued archived work", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-idle-schedules-"));
   const store = new Store(directory, () => 1000);

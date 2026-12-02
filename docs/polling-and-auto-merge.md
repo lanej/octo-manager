@@ -38,7 +38,7 @@ After owner assessment, the regular merge scheduler can proceed once Linux and t
 
 ## Shared scheduler and cached views
 
-The coordinator owns one scheduler and one timer for capability deadlines and input changes. Tracking, notifications and merge reconciliation register work with that scheduler and retain their eligibility and freshness rules. The dashboard heartbeat defaults to five seconds and does not drive capability polling. Every GitHub API request, including pagination, logs, GraphQL and merge operations, passes through the shared dispatch gate.
+The coordinator owns one scheduler and one timer for capability deadlines and input changes. Tracking, notifications and merge reconciliation register work with that scheduler and retain their eligibility and freshness rules. The dashboard heartbeat defaults to five seconds and does not drive capability polling. GitHub evidence reads and mutations, including pagination, logs, GraphQL and merge operations, pass through the shared dispatch gate. Optional Event Streams use the GitHub CLI's separate connection and subscription management described below.
 
 Optional failure-log enrichment has a five-second total budget, including queue wait. If it expires, the notification proceeds with its evidence link and no excerpt.
 
@@ -61,6 +61,22 @@ Optional `config.json` settings:
 Schema 15 stores tracking/review schedules, review views and dispatch/cooldown deadlines. Restart retains backoff, requeues interrupted reads and preserves asynchronous merge identities. Review cache storage is bounded to 128 views and 16 MiB, evicting the oldest written view. Reopening an evicted view queues a refresh; reopening a failed first load preserves its retry deadline unless explicitly refreshed. Older coordinators reject schema 15.
 
 The GitHub dashboard shows cadence, queued/in-flight requests, next dispatch and cooldowns alongside the existing budget forecasts. Display updates do not consume GitHub requests.
+
+## GitHub Event Streams
+
+Set `"eventStreams": true` in `config.json` and restart the coordinator to receive change hints for actively watched and draining PRs. The default is off. This requires GitHub CLI 2.105.0 or later, authentication through `gh`, and [Event Streams preview access](https://docs.github.com/en/integrations/how-tos/using-github-event-streams) for that account on GitHub.com.
+
+```json
+{"eventStreams":true}
+```
+
+The coordinator supervises `gh event listen --follow` for reviews, PR lifecycle changes, head changes, merge conflicts, and completed check suites. Each event and stream attachment queues the existing PR refresh. Notifications carry no review or merge authority: Octo fetches current evidence and applies its ordinary policies. Multiple hints coalesce; a hint received during a read queues one follow-up after that read, respecting request pacing and cooldowns.
+
+Periodic polling remains active because streams have no replay, may deliver duplicates or out-of-order events, and do not cover ordinary PR conversation comments or REST commit statuses. Check-suite completion does not establish that every required check passed. The CLI reconnects and renews expired subscriptions; attachment hints refresh any state missed during a gap.
+
+At most 20 active PRs receive listeners, in enrollment order; remaining PRs retain polling. Initial listener starts and process retries use the shared work scheduler, the configured request spacing, and known REST cooldowns. Unexpected process failures retry from 30 seconds up to 15 minutes. Missing or unsupported `gh`, authentication failures, or unavailable preview access disable event listeners for that coordinator session, with an Activity entry; polling continues. Restart Octo after correcting access. Untracking or archiving a PR closes its listener, and coordinator shutdown aborts and joins all listener processes.
+
+The CLI manages its own network traffic, including reconnects; that traffic is outside Octo's SDK request gate and quota counters. GitHub limits active subscriptions per account and expires them after 24 hours. Closing a listener leaves its subscription to expire or be reused by `gh`; Octo does not delete subscriptions that another client may share. Account subscription exhaustion leaves polling available while listener retries remain bounded.
 
 ## Dashboard forecast
 
