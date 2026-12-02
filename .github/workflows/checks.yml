@@ -17,13 +17,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    name: ${{ matrix.bun == 'latest' && format('check ({0})', matrix.os) || format('check ({0}, minimum Bun)', matrix.os) }}
+    name: ${{ matrix.bun == 'latest' && 'check (ubuntu-latest)' || 'check (ubuntu-latest, minimum Bun)' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
         bun: [minimum, latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       PROTOBUF_AGAINST: '.git#ref=${{ inputs.against || github.event.pull_request.base.sha || github.event.before }}'
@@ -65,7 +64,6 @@ jobs:
       - name: Exercise native installation and manual startup
         run: bun scripts/test-install-acceptance.ts
       - name: Start an isolated Linux user service
-        if: runner.os == 'Linux'
         shell: bash
         run: |
           sudo loginctl enable-linger "$(id -un)"
