@@ -78,7 +78,6 @@ test("Octokit and the SSE parser deliver attachment and named event hints across
   assert.equal(source.calls[0]?.url, "https://api.github.com/event-subscriptions");
   assert.equal(source.calls[1]?.url, "https://api.github.com/event-subscriptions/subscription-one/events");
   const post = source.calls[0];
-  assert(post !== undefined);
   const payload: unknown = JSON.parse(await post.text());
   assert.deepEqual(payload, {
     resource_url: "https://github.com/owner/repo/pull/42",

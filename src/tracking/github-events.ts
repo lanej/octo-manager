@@ -115,7 +115,7 @@ async function consumeEvents(
       throw new EventStreamError("GitHub event refresh callback failed");
     }
   };
-  let failure: { cause: unknown } | undefined;
+  let failure: Error | undefined;
   try {
     hint();
     while (!signal.aborted) {
@@ -146,20 +146,20 @@ async function consumeEvents(
         hint();
     }
   } catch (error) {
-    failure = { cause: error };
+    failure = error instanceof Error ? error : new EventStreamError("GitHub event stream could not be read");
   } finally {
     try {
       await reader.cancel();
     } catch {
       // An already-errored reader rejects cancellation with its original read/abort failure.
       if (failure === undefined && !signal.aborted)
-        failure = { cause: new EventStreamError("GitHub event stream cleanup could not be confirmed") };
+        failure = new EventStreamError("GitHub event stream cleanup could not be confirmed");
     } finally {
       reader.releaseLock();
       await piping;
     }
   }
-  if (failure !== undefined) throw failure.cause;
+  if (failure !== undefined) throw failure;
 }
 
 /**
@@ -178,7 +178,7 @@ export function createPullRequestEventListener(
       const body = await openStream(client, canonicalPR(url), active);
       await consumeEvents(body, onHint, active);
     } catch (error) {
-      if (signal.aborted) return;
+      if (active.aborted) return;
       if (error instanceof GitHubHTTPError) throw unavailable(error) ?? error;
       if (error instanceof GitHubRateLimitError || error instanceof EventStreamError) throw error;
       if (error instanceof ParseError) throw new Error("GitHub event stream exceeded the parser buffer limit");

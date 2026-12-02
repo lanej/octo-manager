@@ -295,7 +295,7 @@ test("a forbidden PR stops only its listener while other PRs receive events and 
     tracking.tick();
     await settle();
     assert.equal(failures, 1, "resource access denial must not retry until eligibility changes or restart");
-    assert.equal(available.connections[0]?.signal.aborted, false);
+    assert.equal(available.connections[0].signal.aborted, false);
     assert.equal(store.tracking.observationHead(forbidden.id), "polling-survived");
   } finally {
     await streams.close();

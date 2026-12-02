@@ -153,7 +153,9 @@ export function sdkTransports(
       const url = relativePath(path, signal);
       const octokit = await authenticated(signal);
       const connecting = new AbortController();
-      const timeout = setTimeout(() => connecting.abort(), 20000);
+      const timeout = setTimeout(() => {
+        connecting.abort();
+      }, 20000);
       const lifetime = signal ? AbortSignal.any([signal, connecting.signal]) : connecting.signal;
       let stream: ReadableStream<Uint8Array<ArrayBuffer>> | undefined;
       try {

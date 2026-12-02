@@ -212,12 +212,14 @@ test("SDK subscriptions share authentication and return event bytes while the re
     const subscription = calls[0];
     assert(subscription !== undefined);
     assert.deepEqual(JSON.parse(await subscription.text()) as unknown, fields);
-    assert.equal(calls[1]?.headers.get("authorization"), "token fixture-secret");
-    assert.equal(calls[1]?.headers.get("accept"), "text/event-stream");
-    assert.equal(calls[1]?.redirect, "error");
-    assert.equal(calls[1]?.signal.aborted, false);
+    const streamRequest = calls[1];
+    assert(streamRequest !== undefined);
+    assert.equal(streamRequest.headers.get("authorization"), "token fixture-secret");
+    assert.equal(streamRequest.headers.get("accept"), "text/event-stream");
+    assert.equal(streamRequest.redirect, "error");
+    assert.equal(streamRequest.signal.aborted, false);
     controller.abort();
-    assert.equal(calls[1]?.signal.aborted, true);
+    assert.equal(streamRequest.signal.aborted, true);
   } finally {
     await reader.cancel();
     reader.releaseLock();
@@ -356,15 +358,17 @@ for (const phase of ["authentication", "headers"] as const)
   test(`event stream cancellation during ${phase} releases the request without exposing credentials`, async () => {
     const authentication = Promise.withResolvers<string>();
     const headers = Promise.withResolvers<Response>();
-    const started = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<undefined>();
     const controller = new AbortController();
     let requests = 0;
     const transports = sdkTransports(
       () => (phase === "authentication" ? authentication.promise : Promise.resolve("fixture-secret")),
       (_input, init) => {
         requests++;
-        started.resolve();
-        const cancel = () => headers.reject(new Error("fixture-secret"));
+        started.resolve(undefined);
+        const cancel = () => {
+          headers.reject(new Error("fixture-secret"));
+        };
         if (init?.signal?.aborted === true) cancel();
         else init?.signal?.addEventListener("abort", cancel, { once: true });
         return headers.promise;
