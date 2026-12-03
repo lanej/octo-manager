@@ -1,6 +1,13 @@
 import { GitHubRequestCancelledError } from "./errors.js";
 import type { RequestDispatch } from "../scheduling/service.js";
-import { sdkTransport, type GitHubTransport, type GitHubResponse, type GitHubRequest } from "./sdk.js";
+import {
+  sdkTransports,
+  type GitHubTransport,
+  type GitHubTransports,
+  type GitHubStreamTransport,
+  type GitHubResponse,
+  type GitHubRequest,
+} from "./sdk.js";
 import { GitHubUsage, type GitHubReadUsage, type GitHubResource } from "./usage.js";
 
 interface CachedResponse {
@@ -38,6 +45,8 @@ export class GitHubHTTPError extends Error {
   constructor(
     readonly status: number,
     message = `GitHub read failed (HTTP ${String(status)})`,
+    readonly responseBody?: string,
+    readonly retryAtMs?: number,
   ) {
     super(message);
   }
@@ -51,6 +60,8 @@ export class GitHubReads {
   private rateLimitAttempts: Record<Resource, number> = { core: 0, graphql: 0 };
   private readonly metrics: GitHubUsage;
   private dispatcher: RequestDispatch | undefined;
+  private run: GitHubTransport;
+  private runStream: GitHubStreamTransport | undefined;
 
   setDispatcher(value: RequestDispatch): () => void {
     this.dispatcher = value;
@@ -60,9 +71,11 @@ export class GitHubReads {
   }
 
   constructor(
-    private run: GitHubTransport = sdkTransport(),
+    transports: GitHubTransport | GitHubTransports = sdkTransports(),
     private now: () => number = Date.now,
   ) {
+    this.run = typeof transports === "function" ? transports : transports.request;
+    this.runStream = typeof transports === "function" ? undefined : transports.stream;
     this.metrics = new GitHubUsage(now);
   }
 
@@ -124,13 +137,37 @@ export class GitHubReads {
 
   post(
     path: string,
-    fields: Record<string, string | boolean>,
+    fields: Record<string, string | boolean | string[]>,
     signal: AbortSignal,
     beforeSend?: () => void,
   ): Promise<unknown> {
     return this.enqueue(async () =>
       json((await this.exchange({ method: "POST", path, data: fields }, "core", signal, beforeSend)).body),
     );
+  }
+
+  stream(path: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    return this.enqueue(() => {
+      if (this.dispatcher) {
+        const bounded = AbortSignal.any([signal, this.dispatcher.signal]);
+        return this.dispatcher.dispatch("core", () => this.streamNow(path, bounded), bounded);
+      }
+      return this.streamNow(path, signal);
+    });
+  }
+
+  private async streamNow(path: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array<ArrayBuffer>>> {
+    if (!this.runStream) throw new Error("GitHub streaming transport unavailable");
+    this.beginExchange("core", signal);
+    const result = await this.runStream(path, signal);
+    try {
+      this.acceptResponse(result, "core");
+      if (!result.stream) throw new Error("Invalid GitHub event stream response");
+      return result.stream;
+    } catch (error) {
+      await result.stream?.cancel().catch(() => {});
+      throw error;
+    }
   }
 
   private enqueue<T>(workItem: () => Promise<T>): Promise<T> {
@@ -213,10 +250,19 @@ export class GitHubReads {
     signal?: AbortSignal,
     beforeSend?: () => void,
   ): Promise<GitHubResponse> {
+    this.beginExchange(resource, signal);
+    const result = await this.run(request, signal, beforeSend);
+    this.acceptResponse(result, resource);
+    return result;
+  }
+
+  private beginExchange(resource: Resource, signal?: AbortSignal): void {
     if (signal?.aborted === true) throw new GitHubRequestCancelledError();
     if (this.now() < this.retryAtMs[resource]) throw new GitHubRateLimitError(this.retryAtMs[resource]);
     this.metrics.attempt(resource);
-    const result = await this.run(request, signal, beforeSend);
+  }
+
+  private acceptResponse(result: GitHubResponse, resource: Resource): void {
     this.metrics.observe(resource, result.headers);
     const body = resource === "graphql" && result.status === 200 ? json(result.body) : undefined;
     const graphqlLimited =
@@ -268,12 +314,19 @@ export class GitHubReads {
     }
     if (result.status !== 304 && (result.status < 200 || result.status >= 300)) {
       if (result.status === 401)
-        throw new GitHubHTTPError(401, "GitHub authentication required: run gh auth login -h github.com");
-      if (result.status >= 500) throw new Error("GitHub temporarily unavailable");
-      throw new GitHubHTTPError(result.status);
+        throw new GitHubHTTPError(401, "GitHub authentication required: run gh auth login -h github.com", result.body);
+      if (result.status >= 500) {
+        const retryAfter = result.status === 503 ? seconds(result.headers.get("retry-after")) : undefined;
+        const retryAt = retryAfter === undefined ? undefined : Math.max(this.now() + 1000, this.now() + retryAfter);
+        if (retryAt !== undefined) {
+          this.retryAtMs[resource] = Math.max(this.retryAtMs[resource], retryAt);
+          this.dispatcher?.defer(resource, this.retryAtMs[resource]);
+        }
+        throw new GitHubHTTPError(result.status, "GitHub temporarily unavailable", result.body, retryAt);
+      }
+      throw new GitHubHTTPError(result.status, undefined, result.body);
     }
     this.rateLimitAttempts[resource] = 0;
-    return result;
   }
 }
 

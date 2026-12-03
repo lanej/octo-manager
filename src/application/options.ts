@@ -7,6 +7,7 @@ import type { SubmissionOptions } from "../submissions/service.js";
 import type { RepairOptions } from "../repairs/service.js";
 import type { TrackingConfig } from "../tracking/config.js";
 import type { TrackingOptions } from "../tracking/service.js";
+import type { PullRequestEventListener } from "../tracking/github-events.js";
 import type { readPullRequestDetails } from "../github/reviews.js";
 export interface ApplicationOptions {
   assess?: Assess;
@@ -18,6 +19,7 @@ export interface ApplicationOptions {
   repairOptions?: RepairOptions;
   trackingConfig?: TrackingConfig;
   trackingOptions?: TrackingOptions;
+  pullRequestEventListener?: PullRequestEventListener;
   now?: () => number;
   workerPath?: string;
   model?: string;

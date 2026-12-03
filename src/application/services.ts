@@ -15,6 +15,7 @@ import { SubmissionNotifications } from "../submissions/notifications.js";
 import { SubmissionService } from "../submissions/service.js";
 import { RepairService } from "../repairs/service.js";
 import { TrackingService } from "../tracking/service.js";
+import { EventStreamService } from "../tracking/event-streams.js";
 import { defaultTrackingConfig } from "../tracking/config.js";
 import { readPullRequestDetails } from "../github/reviews.js";
 import type { Store, InputScope } from "../coordinator/store.js";
@@ -67,6 +68,15 @@ export function createServices(
     }),
   );
   const assessments = register(new AssessmentService(store.assessments, tracking, options.model, options.assess, now));
+  const eventStreams = register(
+    new EventStreamService(tracking, now, {
+      ...(options.pullRequestEventListener === undefined ? {} : { listen: options.pullRequestEventListener }),
+      notBefore: () => githubScheduler.deadline("core"),
+      report: (kind, detail) => {
+        store.event("", `github_event_stream_${kind}`, detail);
+      },
+    }),
+  );
   const issues = register(
     new IssueService(
       store.issues,
@@ -126,12 +136,14 @@ export function createServices(
     submissionNotifications,
     digests,
     tracking,
+    eventStreams,
     merging,
     issues,
     notifications,
     githubScheduler,
   ];
   const shutdown = [
+    eventStreams,
     assessments,
     githubScheduler,
     issues,
@@ -146,6 +158,7 @@ export function createServices(
   let closing: Promise<void> | undefined;
   return {
     tracking,
+    eventStreams,
     assessments,
     githubScheduler,
     merging,
@@ -162,6 +175,7 @@ export function createServices(
       return (closing ??= Promise.all(shutdown.map((service) => service.close())).then(() => {}));
     },
     stopIntake() {
+      eventStreams.stop();
       notifications.stop();
     },
     checkpointable() {
@@ -178,6 +192,7 @@ export function createServices(
       ].every((service) => service.checkpointable());
     },
     changed(scope?: InputScope) {
+      if (!scope || scope.source === undefined || scope.source === "tracking") eventStreams.wake();
       // Unknown scoped changes retain conservative intake invalidation; known observations do not.
       if (scope && (scope.source === undefined || scope.notificationEligibility === true)) notifications.wake();
       digests.wake(scopedDigestInputs && scope?.recipients !== "all" ? scope?.prId : undefined);

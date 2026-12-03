@@ -35,6 +35,7 @@ function codexEndpoint(value: unknown): CodexEndpoint {
 
 export interface TrackingConfig {
   workerModel?: string;
+  eventStreams?: boolean;
   polling?: PollPolicy & Partial<SchedulerPolicy>;
   merging?: Record<string, PreparationProfile>;
   submissionModels?: Partial<Record<"policy" | "change" | "writer", string>>;
@@ -100,11 +101,16 @@ export function loadTrackingConfig(path?: string): TrackingConfig {
           "workerModel",
           "merging",
           "polling",
+          "eventStreams",
         ].includes(k),
     )
   )
     throw new Error("Invalid tracking configuration");
   const result = structuredClone(defaults);
+  if (raw["eventStreams"] !== undefined) {
+    if (typeof raw["eventStreams"] !== "boolean") throw new Error("Invalid event streams configuration");
+    result.eventStreams = raw["eventStreams"];
+  }
   if (raw["workerModel"] !== undefined) {
     const model = raw["workerModel"];
     if (typeof model !== "string" || model.length > 200) throw new Error("Invalid worker model");
