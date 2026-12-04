@@ -56,6 +56,7 @@ export interface Options extends Record<string, string | boolean | undefined> {
   inherit?: boolean;
   ci?: boolean;
   checks?: string;
+  "checks-json"?: string;
   off?: boolean;
   track?: boolean;
   derive?: boolean;
