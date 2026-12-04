@@ -222,8 +222,9 @@ export function dashboardView(renderer: CliRenderer, controls: Controls, theme: 
         ? "q Quit   Esc Back   [/] Scroll"
         : "q Quit   d Diagnostics   j/k Move   Enter Inspect";
     const allHints = compact ? "q Quit" : `${shortcuts}   ${keys}`;
-    const stamp = palette.ascii ? "P" : "\u{f0d39}";
-    const identity = palette.ascii ? "Publisher" : `${stamp} Publisher`;
+    const ascii = palette.ascii === true;
+    const stamp = ascii ? "P" : "\u{f0d39}";
+    const identity = ascii ? "Publisher" : `${stamp} Publisher`;
     const stackedFooter =
       !compact && renderer.height >= 11 && renderer.width < Bun.stringWidth(`${identity}   ${allHints}`);
     const availableHints = stackedFooter ? keys : allHints;
@@ -235,8 +236,8 @@ export function dashboardView(renderer: CliRenderer, controls: Controls, theme: 
     footer.height = stackedFooter ? 2 : 1;
     footer.content = new StyledText([
       plain(stackedFooter ? `${shortcuts}\n` : ""),
-      fg(palette.publisher)(palette.ascii && hasLabel ? identity : stamp),
-      plain(hasLabel && !palette.ascii ? " Publisher" : ""),
+      fg(palette.publisher)(ascii && hasLabel ? identity : stamp),
+      plain(hasLabel && !ascii ? " Publisher" : ""),
       plain((hasLabel ? "   " : " ") + hints),
     ]);
     const detailedRows = rows.some((row) => row.delivery !== undefined);
