@@ -1,8 +1,10 @@
-# Octo Manager
+<h1><img src="docs/brand/publisher-lockup-midnight.svg" alt="Publisher" width="409"></h1>
 
-Octo Manager coordinates issue remediation and GitHub PR delivery through a local CLI and OpenTUI dashboard. Versioned issue briefs guide investigation, implementation and testing, followed by separate acceptance verification. The coordinator owns durable decisions and authorized tracker/Git/GitHub effects; scoped agents perform the work. Existing PR tracking, review delivery, repairs, dependencies and guarded auto-merge remain independently usable.
+Publisher coordinates issue remediation and GitHub PR delivery through the `octo-manager` CLI and OpenTUI dashboard. Versioned issue briefs guide investigation, implementation and testing, followed by separate acceptance verification. The coordinator owns durable decisions and authorized tracker/Git/GitHub effects; scoped agents perform the work. Existing PR tracking, review delivery, repairs, dependencies and guarded auto-merge remain independently usable.
 
-![Attention workspace with ranked deliveries and selected evidence](docs/images/operator-attention.png)
+![Publisher’s Attention workspace showing two deliveries, the selected pull request’s merge evidence, and the rose stamp at the lower left](docs/images/operator-attention.png)
+
+See the [Publisher brand sheet](docs/brand/README.md) for the hand stamp and its terminal glyph.
 
 Start with [issue setup](docs/issues.md) and the [state-machine and flow guide](docs/issue-flows.md). The [live acceptance record](docs/live-acceptance.md) distinguishes provider trials from controlled tests and representative renderings.
 
