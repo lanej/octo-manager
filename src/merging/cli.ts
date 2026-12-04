@@ -6,7 +6,8 @@ import { homedir } from "node:os";
 import { schedulerClient } from "../client.js";
 import { printResult } from "../cli/output.js";
 import type { parseCommand } from "../cli/arguments.js";
-import { checked, CommandSchema, QueueInputSchema, type MergeCommand } from "./contracts.js";
+import { Check } from "typebox/value";
+import { checked, CommandSchema, ExpectedCheckNamesSchema, QueueInputSchema, type MergeCommand } from "./contracts.js";
 
 export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promise<boolean> {
   const [rawCommand, id] = parsed.positionals,
@@ -21,16 +22,27 @@ export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promi
     return value;
   };
   switch (command) {
-    case "merge-policy":
+    case "merge-policy": {
+      const legacy = values.checks;
+      const exact = parsed.checkNames;
+      const noCi = values.ci === false;
+      if (legacy !== undefined && exact !== undefined) throw new Error("Choose --check or --checks");
+      if (actorId === "") throw new Error("Specify the PR owner's agent ID with --agent-id");
+      const checks = exact ?? (legacy ?? "").split(",").filter((name) => name !== "");
+      if (noCi && checks.length > 0) throw new Error("Choose expected checks or --no-ci");
+      if (!Check(ExpectedCheckNamesSchema, checks) || (!noCi && checks.length === 0))
+        throw new Error(
+          "Provide 1 to 50 unique check names of 1 to 300 characters each, or use --no-ci. Use one --check per name when names contain commas.",
+        );
       input = {
         op: "policy",
         pr: id ?? "",
         actorId,
-        checks: (values.checks ?? "").split(",").filter((value) => value !== ""),
-        noCi: values.ci === false,
+        checks,
+        noCi,
       };
-      if (input.noCi && input.checks.length > 0) throw new Error("Choose expected checks or --no-ci");
       break;
+    }
     case "auto-merge":
       if ([values.on, values.off, values.inherit].filter((value) => value === true).length !== 1)
         throw new Error("Choose --on, --off, or --inherit");

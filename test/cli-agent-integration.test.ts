@@ -95,6 +95,28 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
     expect(rejectedResult).not.toHaveProperty("ok");
     expect(Buffer.byteLength(rejected.error)).toBeLessThan(500);
     expect((await client.listTrackedPullRequests({})).prs).toHaveLength(1);
+    const ownerId = coordinator.store.tracking.pr(value.pr.id).ownerAgentId;
+    coordinator.store.merging.queue({
+      requestId: "check-policy-fixture",
+      actorId: ownerId,
+      entries: [{ prUrl: value.pr.url }],
+    });
+    const policyCommand = ["pr", "policy", value.pr.id, "--agent-id", ownerId];
+    const names = ["check (ubuntu-latest, latest)", "check (ubuntu-latest, minimum)"];
+    const commaSeparated = await run([...policyCommand, "--checks", names.join(",")], true);
+    expect(commaSeparated.code).toBe(1);
+    expect(commaSeparated.error).toContain("Use one --check per name when names contain commas");
+    const mixed = await run([...policyCommand, "--checks", "Linux checks", "--check", "macOS checks"], true);
+    expect(mixed.code).toBe(1);
+    expect(mixed.error).toContain("Choose --check or --checks");
+    const exact = await run([...policyCommand, ...names.flatMap((name) => ["--check", name])], true);
+    expect(exact.error).toBe("");
+    expect(exact.code).toBe(0);
+    expect(coordinator.store.merging.entry(value.pr.id).checks).toEqual(names);
+    const legacy = await run([...policyCommand, "--checks", "Linux checks,macOS checks"], true);
+    expect(legacy.error).toBe("");
+    expect(legacy.code).toBe(0);
+    expect(coordinator.store.merging.entry(value.pr.id).checks).toEqual(["Linux checks", "macOS checks"]);
     const failed = await run(["pr", "show", "missing", "--json"], false);
     expect(failed.code).toBe(1);
     expect(failed.output).toBe("");

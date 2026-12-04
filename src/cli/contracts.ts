@@ -73,6 +73,7 @@ export interface ParsedCommand {
   capability: Capability;
   positionals: string[];
   values: Options;
+  checkNames?: string[];
   output: { agent: boolean; json: boolean; full: boolean };
 }
 export interface CommandSpec {

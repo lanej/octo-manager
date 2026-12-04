@@ -5,8 +5,8 @@ export const commands: CommandSpec[] = [
     path: "pr policy <pr>",
     route: "merge-policy",
     capability: "merging",
-    description: "Set expected checks or declare no CI",
-    options: ["--checks <names>", "--no-ci", "--agent-id <id>"],
+    description: "Set expected checks or declare no CI. Repeat --check for each exact check name.",
+    options: ["--checks <names>", "--check <name>", "--no-ci", "--agent-id <id>"],
   },
   {
     path: "chain show <id>",

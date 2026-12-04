@@ -38,6 +38,10 @@ export enum ReferenceDecision {
   Dismissed = "dismissed",
 }
 const text = (maxLength = 200) => Type.String({ minLength: 1, maxLength });
+export const ExpectedCheckNamesSchema = Type.Array(text(300), {
+  maxItems: 50,
+  uniqueItems: true,
+});
 const object = <T extends Record<string, TSchema>>(properties: T) =>
   Type.Object(properties, { additionalProperties: false });
 export const Sha = Type.String({ pattern: "^[a-f0-9]{40}([a-f0-9]{24})?$" });
@@ -210,7 +214,7 @@ export const CommandSchema = Type.Union([
     op: Type.Literal("policy"),
     pr: text(2000),
     ...actor,
-    checks: Type.Array(text(300), { maxItems: 50, uniqueItems: true }),
+    checks: ExpectedCheckNamesSchema,
     noCi: Type.Boolean(),
   }),
   object({ op: Type.Literal("ready"), pr: text(2000), head: Sha, ...actor }),
