@@ -105,8 +105,11 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
     const names = ["check (ubuntu-latest, latest)", "check (ubuntu-latest, minimum)"];
     const commaSeparated = await run([...policyCommand, "--checks", names.join(",")], true);
     expect(commaSeparated.code).toBe(1);
-    expect(commaSeparated.error).toContain("Use --checks-json for names containing commas");
-    const exact = await run([...policyCommand, "--checks-json", JSON.stringify(names)], true);
+    expect(commaSeparated.error).toContain("Use one --check per name when names contain commas");
+    const mixed = await run([...policyCommand, "--checks", "Linux checks", "--check", "macOS checks"], true);
+    expect(mixed.code).toBe(1);
+    expect(mixed.error).toContain("Choose --check or --checks");
+    const exact = await run([...policyCommand, ...names.flatMap((name) => ["--check", name])], true);
     expect(exact.error).toBe("");
     expect(exact.code).toBe(0);
     expect(coordinator.store.merging.entry(value.pr.id).checks).toEqual(names);

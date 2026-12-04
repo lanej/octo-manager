@@ -24,22 +24,15 @@ export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promi
   switch (command) {
     case "merge-policy": {
       const legacy = values.checks;
-      const json = values["checks-json"];
+      const exact = parsed.checkNames;
       const noCi = values.ci === false;
-      if ((legacy !== undefined && json !== undefined) || (noCi && (legacy !== undefined || json !== undefined)))
-        throw new Error("Choose one of --checks, --checks-json, or --no-ci");
+      if (legacy !== undefined && exact !== undefined) throw new Error("Choose --check or --checks");
       if (actorId === "") throw new Error("Specify the PR owner's agent ID with --agent-id");
-      let checks: unknown = (legacy ?? "").split(",").filter((name) => name !== "");
-      if (json !== undefined) {
-        try {
-          checks = JSON.parse(json);
-        } catch {
-          throw new Error("--checks-json requires a JSON array of exact check names");
-        }
-      }
+      const checks = exact ?? (legacy ?? "").split(",").filter((name) => name !== "");
+      if (noCi && checks.length > 0) throw new Error("Choose expected checks or --no-ci");
       if (!Check(ExpectedCheckNamesSchema, checks) || (!noCi && checks.length === 0))
         throw new Error(
-          "Provide 1 to 50 unique check names of 1 to 300 characters each, or use --no-ci. Use --checks-json for names containing commas.",
+          "Provide 1 to 50 unique check names of 1 to 300 characters each, or use --no-ci. Use one --check per name when names contain commas.",
         );
       input = {
         op: "policy",

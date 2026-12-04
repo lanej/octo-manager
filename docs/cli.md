@@ -26,12 +26,12 @@ octo-manager pr list
 octo-manager pr show PR_ID --full
 octo-manager pr auto-merge PR_ID --on --agent-id AGENT_ID --instructions 'After merge, pull latest and reinstall.'
 octo-manager pr policy PR_ID --checks 'Linux checks,macOS checks' --agent-id AGENT_ID
-octo-manager pr policy PR_ID --checks-json '["check (ubuntu-latest, latest)","check (ubuntu-latest, minimum)"]' --agent-id AGENT_ID
+octo-manager pr policy PR_ID --check 'check (ubuntu-latest, latest)' --check 'check (ubuntu-latest, minimum)' --agent-id AGENT_ID
 octo-manager activity list
 octo-manager history policy owner/repo --policy-version 2 --tier routine
 ```
 
-`pr policy` updates an active merge entry. Use `--checks-json` when exact GitHub check names contain commas. Each JSON array element is one check name.
+`pr policy` updates an active merge entry. Repeat `--check` once per exact GitHub check name, including names with commas.
 
 `pr publish --title TITLE --body-file FILE` uses the caller-written description and local publication contract. It remains a standalone publisher with a separate receipt journal; it does not acquire the daemon lock. The daemon automatically reconciles uncertain legacy publications through scheduled GitHub reads without drafting or creating PRs.
 

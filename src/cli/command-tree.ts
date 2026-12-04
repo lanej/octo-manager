@@ -137,6 +137,7 @@ export function commandTree(
       const option = new Option(flags, flags.split(" ")[0]?.replace(/^--/u, "").replaceAll("-", " "));
       if (/--(?:after|revision|version|policy-version|sample-count|github-hours)\b/u.test(flags))
         option.argParser(integer);
+      if (flags === "--check <name>") option.argParser((name, previous: string[] = []) => [...previous, name]);
       if (flags === "--on") option.conflicts("off");
       if (flags === "--off") option.conflicts("on");
       const required: Record<string, string[]> = {
@@ -156,10 +157,15 @@ export function commandTree(
     }
     command.action((...args: unknown[]) => {
       const values: Options = {};
+      let checkNames: string[] | undefined;
       const options: unknown = command.optsWithGlobals();
       if (typeof options !== "object" || options === null) throw new Error("Invalid command options");
       const entries: [string, unknown][] = Object.entries(options);
       for (const [key, value] of entries) {
+        if (key === "check" && Array.isArray(value) && value.every((item: unknown) => typeof item === "string")) {
+          checkNames = value;
+          continue;
+        }
         if (typeof value !== "string" && typeof value !== "boolean" && value !== undefined)
           throw new Error("Invalid option value");
         values[key.replace(/[A-Z]/gu, (c) => "-" + c.toLowerCase())] = value;
@@ -186,6 +192,7 @@ export function commandTree(
         capability: spec.capability,
         positionals,
         values,
+        ...(checkNames === undefined ? {} : { checkNames }),
         output: { agent, json, full },
       });
     });

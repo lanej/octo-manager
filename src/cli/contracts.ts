@@ -56,7 +56,6 @@ export interface Options extends Record<string, string | boolean | undefined> {
   inherit?: boolean;
   ci?: boolean;
   checks?: string;
-  "checks-json"?: string;
   off?: boolean;
   track?: boolean;
   derive?: boolean;
@@ -74,6 +73,7 @@ export interface ParsedCommand {
   capability: Capability;
   positionals: string[];
   values: Options;
+  checkNames?: string[];
   output: { agent: boolean; json: boolean; full: boolean };
 }
 export interface CommandSpec {
