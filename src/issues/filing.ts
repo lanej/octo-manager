@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { GitHubHTTPError } from "../github/reads.js";
+import { GitHubHTTPError, GitHubRateLimitError } from "../github/reads.js";
 import { GitHubIssueTracker } from "../issue-trackers/github.js";
 
 interface FilingRequest {
@@ -20,7 +20,7 @@ export async function fileIssue(
   state: string,
   { repository, title, body, requestId }: FilingRequest,
 ): Promise<{ url: string; requestId: string }> {
-  if (!/^[a-z\d][a-z\d-]*\/(?!\.{1,2}$)[a-z\d_.-]+$/iu.test(repository))
+  if (!/^[A-Za-z0-9][A-Za-z0-9-]*\/(?!\.{1,2}$)[A-Za-z0-9_.-]+$/u.test(repository))
     throw new Error("Expected --repo OWNER/REPO on GitHub");
   if (title.trim() === "" || /[\r\n]/u.test(title) || title.includes("\0"))
     throw new Error("Provide a nonempty, single-line title");
@@ -43,8 +43,10 @@ export async function fileIssue(
   `);
   const lookup = db.prepare("SELECT digest, candidate, verified FROM filings WHERE id = ?");
   const claim = db.prepare("INSERT OR IGNORE INTO filings (id, digest) VALUES (?, ?)");
-  const save = db.prepare("UPDATE filings SET candidate = ?, verified = ? WHERE id = ?");
-  const forget = db.prepare("DELETE FROM filings WHERE id = ?");
+  const save = db.prepare(
+    "UPDATE filings SET candidate = ?, verified = ? WHERE id = ? AND digest = ? AND verified = 0",
+  );
+  const forget = db.prepare("DELETE FROM filings WHERE id = ? AND digest = ? AND candidate IS NULL AND verified = 0");
   const tracker = new GitHubIssueTracker();
   let row = lookup.get(requestId);
   let url: string | undefined;
@@ -55,14 +57,19 @@ export async function fileIssue(
         attempt.claimed = Number(claim.run(requestId, hash).changes) === 1;
         if (!attempt.claimed) throw new Error("Issue filing request is already recorded");
       });
-      save.run(url, 0, requestId);
+      save.run(url, 0, requestId, hash);
+      row = lookup.get(requestId);
     } catch (error) {
+      if (attempt.claimed && error instanceof GitHubRateLimitError) {
+        forget.run(requestId, hash);
+        throw error;
+      }
       if (
         attempt.claimed &&
         error instanceof GitHubHTTPError &&
-        [400, 401, 403, 404, 410, 422, 429].includes(error.status)
+        [400, 401, 403, 404, 410, 422].includes(error.status)
       ) {
-        forget.run(requestId);
+        forget.run(requestId, hash);
         throw new Error(
           `GitHub declined issue filing (HTTP ${String(error.status)}); check repository access and report fields`,
           {
@@ -86,9 +93,12 @@ export async function fileIssue(
     url ??= await tracker.findCreatedIssue(repo, marker, signal);
     if (url === undefined) throw new Error("GitHub issue is not visible yet");
     await tracker.verifyCreatedIssue(repo, url, marker, title, body, signal);
-    save.run(url, 1, requestId);
+    save.run(url, 1, requestId, hash);
     return { url, requestId };
   } catch (error) {
+    const confirmed = lookup.get(requestId);
+    if (confirmed?.["digest"] === hash && confirmed["verified"] === 1 && typeof confirmed["candidate"] === "string")
+      return { url: confirmed["candidate"], requestId };
     throw new Error(
       `Issue filing is unconfirmed. Retry with --request-id ${requestId} and the same report to check GitHub.`,
       {
