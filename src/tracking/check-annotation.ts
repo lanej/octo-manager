@@ -6,6 +6,13 @@ interface CheckAnnotation {
   excerpt: string;
   path?: string;
   line?: number;
+  endLine?: number;
+}
+
+function sourceLine(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 4_294_967_295
+    ? value
+    : undefined;
 }
 
 function sourcePath(value: unknown): string | undefined {
@@ -37,14 +44,16 @@ export function failedCheckAnnotation(value: unknown): CheckAnnotation | undefin
     const excerpt = texts.find((text) => !genericExit.test(text)) ?? texts[0];
     if (excerpt === undefined) continue;
     const path = sourcePath("path" in row ? row.path : undefined);
-    const start = "start_line" in row ? row.start_line : undefined;
-    const line =
-      path !== undefined && typeof start === "number" && Number.isInteger(start) && start > 0 && start <= 4_294_967_295
-        ? start
-        : undefined;
+    const line = path !== undefined && "start_line" in row ? sourceLine(row.start_line) : undefined;
+    const end = "end_line" in row ? sourceLine(row.end_line) : undefined;
     const rank = (genericExit.test(excerpt) ? 0 : 2) + (line === undefined ? 0 : 1);
     if (rank <= bestRank) continue;
-    best = { excerpt, ...(path === undefined ? {} : { path }), ...(line === undefined ? {} : { line }) };
+    best = {
+      excerpt,
+      ...(path === undefined ? {} : { path }),
+      ...(line === undefined ? {} : { line }),
+      ...(line !== undefined && end !== undefined && end > line ? { endLine: end } : {}),
+    };
     bestRank = rank;
     if (rank === 3) break;
   }

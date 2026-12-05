@@ -5,9 +5,11 @@ import {
   ReadNotificationMessageResponseSchema,
   NotificationMessageSchema,
   NotificationItemSchema,
+  type NotificationItem,
   type ReadNotificationMessageResponse,
 } from "../gen/octomanager/v2/notifications_pb.js";
-import { checkRow, failedCheckItem } from "./check-output.js";
+import { failedCheckConclusion } from "../tracking/checks.js";
+import { assessmentAdvice, checkRow, failedCheckItem, failureRow } from "./check-output.js";
 
 const bookkeeping = new Set([
   "recipientAgentId",
@@ -62,11 +64,53 @@ function singleReadyRead(response: ReadNotificationMessageResponse, mergeCommand
     prUrl: readyOffer.prUrl,
     head: readyOffer.head,
     checkedAtMs: readyOffer.checkedAtMs.toString(),
-    checks: action.blocker.value.checks.map(checkRow),
+    checks: action.blocker.value.checks.map((check) => checkRow(check, readyOffer.head)),
     method,
     mergeCommand,
     itemId: item.id,
     acknowledgedAtMs: item.acknowledgedAtMs?.toString(),
+  };
+}
+
+function itemOutput(item: NotificationItem, agent: boolean) {
+  const failure = agent ? failedCheckItem(item) : undefined;
+  if (failure) return { id: item.id, applicable: true, ...failure };
+  const json: Record<string, unknown> = {
+    ...record(toJson(NotificationItemSchema, item)),
+    applicable: item.applicable,
+  };
+  if (!agent || item.source.case !== "action") return json;
+  const { action, assessment } = item.source.value;
+  const blocker = action?.blocker;
+  if (blocker?.case !== "checkResults" && blocker?.case !== "checkFailed") return json;
+  const { headSha } = blocker.value;
+  const evidence = assessment?.headSha === headSha ? assessment : undefined;
+  let rows;
+  if (blocker.case === "checkResults") {
+    rows = {
+      checks: blocker.value.checks.map((check) =>
+        failedCheckConclusion(check.conclusion ?? "") ? failureRow(check, evidence, headSha) : checkRow(check, headSha),
+      ),
+    };
+  } else {
+    const check = blocker.value.check;
+    if (!check) return json;
+    rows = {
+      check:
+        check.id === blocker.value.sourceId && check.headSha === headSha
+          ? failureRow(check, evidence, headSha)
+          : checkRow(check, headSha),
+    };
+  }
+  const source = record(json["action"]);
+  const detail = record(source["action"]);
+  return {
+    ...json,
+    action: {
+      ...source,
+      action: { ...detail, [blocker.case]: { ...record(detail[blocker.case]), ...rows } },
+      ...(assessment === undefined ? {} : { assessment: assessmentAdvice(assessment) }),
+    },
   };
 }
 
@@ -88,11 +132,7 @@ export function readOutput(response: ReadNotificationMessageResponse, agent: boo
   if (message !== undefined)
     json["message"] = {
       ...record(toJson(NotificationMessageSchema, message)),
-      items: message.items.map((item) => {
-        const failure = agent ? failedCheckItem(item) : undefined;
-        if (failure) return { id: item.id, applicable: true, ...failure };
-        return { ...record(toJson(NotificationItemSchema, item)), applicable: item.applicable };
-      }),
+      items: message.items.map((item) => itemOutput(item, agent)),
     };
   const offer = response.readyOffer;
   if (offer === undefined) return agent ? strip(json) : json;

@@ -133,8 +133,22 @@ test("single Ready reads keep check attempts and mixed reads retain item-scoped 
               headSha: head,
               state: CheckWatchState.COMPLETED,
               checks: [
-                { id: "first", name: "CI", conclusion: "success", workflowRunAttempt: 1n, durationMs: 0n },
+                {
+                  id: "first",
+                  name: "CI",
+                  key: "provider:CI",
+                  headSha: head,
+                  status: "completed",
+                  conclusion: "success",
+                  suiteId: 7n,
+                  at: 1000n,
+                  workflowRunAttempt: 1n,
+                  durationMs: 0n,
+                },
                 { id: "second", name: "CI", conclusion: "neutral", workflowRunAttempt: 2n },
+                { id: "third", name: "lint", conclusion: "success", durationMs: 125n },
+                { id: "fourth", name: "installer", conclusion: "success", durationMs: 166000n },
+                { id: "fifth", name: "integration", conclusion: "success", durationMs: 3723000n },
               ],
             },
           },
@@ -169,14 +183,21 @@ test("single Ready reads keep check attempts and mixed reads retain item-scoped 
     mergeCommand,
   });
   expect(single["checks"]).toEqual([
-    { id: "first", name: "CI", conclusion: "success", workflowRunAttempt: "1", durationMs: 0 },
+    { id: "first", name: "CI", conclusion: "success", workflowRunAttempt: "1", duration: "0s" },
     { id: "second", name: "CI", conclusion: "neutral", workflowRunAttempt: "2" },
+    { id: "third", name: "lint", conclusion: "success", duration: "125ms" },
+    { id: "fourth", name: "installer", conclusion: "success", duration: "2m 46s" },
+    { id: "fifth", name: "integration", conclusion: "success", duration: "1h 2m 3s" },
   ]);
 
   expect(readOutput(response(), false, mergeCommand)).toMatchObject({
     readyOffer: { prUrl, head, method: "squash", mergeCommand },
     message: { id: "receipt", items: [{ id: "checks" }] },
   });
+  expect(readOutput(response(), false)).toHaveProperty(
+    "message.items.0.action.action.checkResults.checks.0.durationMs",
+    "0",
+  );
   const mixed = record(readOutput(response([ready, feedback]), true, mergeCommand));
   expect(mixed).toMatchObject({
     readyOffer: { prUrl, head, mergeCommand },
@@ -193,6 +214,8 @@ test("single Ready reads keep check attempts and mixed reads retain item-scoped 
     },
   });
   expect(mixed).not.toHaveProperty("checks");
+  expect(mixed).toHaveProperty("message.items.0.action.action.checkResults.checks.3.duration", "2m 46s");
+  expect(mixed).not.toHaveProperty("message.items.0.action.action.checkResults.checks.3.durationMs");
   const unspecified = record(readOutput(response([ready], DomainReceiptTargetMethod.UNSPECIFIED), true, mergeCommand));
   expect(unspecified).not.toHaveProperty("mergeCommand");
   expect(unspecified["readyOffer"]).not.toHaveProperty("mergeCommand");
@@ -274,7 +297,7 @@ test("one failed check returns its verified job error; unrelated logs fall back 
         id: "run:10",
         name: "test",
         conclusion: "failure",
-        durationMs: 31500,
+        duration: "31.5s",
         url,
         errorSource: "job_log",
         failedStep: "unit tests",
@@ -371,7 +394,9 @@ test("a mixed receipt scopes errors and instructions to the original items and c
 
 test("annotation errors carry source location and leave step attribution to job logs", () => {
   const head = "a".repeat(40);
-  const excerpt = 'SyntaxError: JSON Parse error: Unexpected identifier "keybindings"';
+  const exception = 'SyntaxError: JSON Parse error: Unexpected identifier "keybindings"';
+  const path = "scripts/test-standalone.ts";
+  const excerpt = `${exception}\nat /Users/runner/work/studio/studio/${path}:181:38`;
   const response = create(ReadNotificationMessageResponseSchema, {
     message: {
       id: "receipt",
@@ -398,7 +423,7 @@ test("annotation errors carry source location and leave step attribution to job 
                 headSha: head,
                 failureSource: FailureEvidenceSource.CHECK_ANNOTATION,
                 untrustedFailureExcerpt: excerpt,
-                untrustedFailurePath: "scripts/test-standalone.ts",
+                untrustedFailurePath: path,
                 failureLine: 181,
                 untrustedFailedStep: "Unverified step",
               },
@@ -414,11 +439,37 @@ test("annotation errors carry source location and leave step attribution to job 
       {
         id: "run:37",
         errorSource: "check_annotation",
-        errorOutput: excerpt,
-        path: "scripts/test-standalone.ts",
-        line: 181,
+        errorOutput: exception,
+        location: `${path}:181`,
       },
     ],
   });
   expect(output).not.toHaveProperty("checks.0.failedStep");
+  expect(output).not.toHaveProperty("checks.0.path");
+  expect(output).not.toHaveProperty("checks.0.line");
+  const source = response.message?.items[0]?.source;
+  if (source?.case !== "action" || !source.value.assessment) throw new Error("Missing annotation fixture");
+  const assessment = source.value.assessment;
+  assessment.failureEndLine = 184;
+  expect(readOutput(response, true)).toHaveProperty("checks.0.location", `${path}:181-184`);
+  expect(readOutput(response, false)).toHaveProperty(
+    "message.items.0.action.assessment",
+    expect.objectContaining({
+      untrustedFailurePath: path,
+      failureLine: 181,
+      failureEndLine: 184,
+      untrustedFailureExcerpt: excerpt,
+    }),
+  );
+  assessment.failureEndLine = 181;
+  expect(readOutput(response, true)).toHaveProperty("checks.0.location", `${path}:181`);
+  assessment.untrustedFailurePath = "scripts/build.ts";
+  expect(readOutput(response, true)).toHaveProperty("checks.0.errorOutput", excerpt);
+  assessment.untrustedFailurePath = path;
+  delete assessment.failureLine;
+  expect(readOutput(response, true)).toHaveProperty("checks.0.location", path);
+  delete assessment.untrustedFailurePath;
+  assessment.failureLine = 181;
+  expect(readOutput(response, true)).not.toHaveProperty("checks.0.location");
+  expect(readOutput(response, true)).toHaveProperty("checks.0.errorOutput", excerpt);
 });

@@ -449,6 +449,8 @@ message EvidenceAssessment {
   optional FailureEvidenceSource failure_source = 16;
   optional string untrusted_failure_path = 17;
   optional uint32 failure_line = 18;
+  // Inclusive last line of a multi-line failure annotation.
+  optional uint32 failure_end_line = 19;
 }
 // GetAssessmentRequest selects an assessment and optional explicit evidence inspection.
 message GetAssessmentRequest {

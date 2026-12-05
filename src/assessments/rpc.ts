@@ -42,6 +42,7 @@ export function wireAssessment(item: Assessment, full = false) {
                     : FailureEvidenceSource.JOB_LOG,
                 ...(item.failure.path === undefined ? {} : { untrustedFailurePath: item.failure.path }),
                 ...(item.failure.line === undefined ? {} : { failureLine: item.failure.line }),
+                ...(item.failure.endLine === undefined ? {} : { failureEndLine: item.failure.endLine }),
                 ...(item.failure.step === undefined ? {} : { untrustedFailedStep: item.failure.step }),
               }
             : {}),

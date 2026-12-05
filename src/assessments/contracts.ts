@@ -53,6 +53,7 @@ export const AssessmentSchema = Type.Object(
           source: Type.Optional(Type.Union([Type.Literal("job_log"), Type.Literal("check_annotation")])),
           path: Type.Optional(Type.String({ minLength: 1, maxLength: 512 })),
           line: Type.Optional(Type.Integer({ minimum: 1, maximum: 4294967295 })),
+          endLine: Type.Optional(Type.Integer({ minimum: 1, maximum: 4294967295 })),
           step: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
         },
         { additionalProperties: false },

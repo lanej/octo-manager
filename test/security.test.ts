@@ -155,7 +155,13 @@ test.each(["job_log", "check_annotation"] as const)(
           read: (path) => {
             if (path.includes("/annotations?"))
               return Promise.resolve([
-                { annotation_level: "failure", message: diagnostic, path: "scripts/install.ts", start_line: 181 },
+                {
+                  annotation_level: "failure",
+                  message: diagnostic,
+                  path: "scripts/install.ts",
+                  start_line: 181,
+                  end_line: 185,
+                },
               ]);
             return Promise.resolve({
               id: 30,
@@ -202,6 +208,7 @@ test.each(["job_log", "check_annotation"] as const)(
         expect(full.failureSource).toBe(FailureEvidenceSource.CHECK_ANNOTATION);
         expect(full.untrustedFailurePath).toBe("scripts/install.ts");
         expect(full.failureLine).toBe(181);
+        expect(full.failureEndLine).toBe(185);
         expect(full.untrustedFailedStep).toBeUndefined();
         expect(item.input.evidence).toContain("failedCheckAnnotation");
       }
@@ -211,6 +218,7 @@ test.each(["job_log", "check_annotation"] as const)(
       expect(ordinary.failureSource).toBeUndefined();
       expect(ordinary.untrustedFailurePath).toBeUndefined();
       expect(ordinary.failureLine).toBeUndefined();
+      expect(ordinary.failureEndLine).toBeUndefined();
       const legacy = { ...item };
       delete legacy.failure;
       expect(legacy.input.evidence).toContain(diagnostic);

@@ -58,6 +58,18 @@ test("annotations bound the search and the excerpt, and omit unsafe locations", 
   });
 });
 
+test("annotation ranges preserve a valid inclusive end only when it follows a valid start", () => {
+  const firstLine = { excerpt: frame, path: source.path, line: 181 };
+  expect(failedCheckAnnotation([{ ...source, end_line: 185 }])).toEqual({ ...firstLine, endLine: 185 });
+  for (const end_line of [undefined, 181, 179, 184.5, 4_294_967_296, "185"])
+    expect(failedCheckAnnotation([{ ...source, end_line }])).toEqual(firstLine);
+  expect(failedCheckAnnotation([{ ...source, start_line: null, end_line: 185 }])).toEqual({
+    excerpt: frame,
+    path: source.path,
+  });
+  expect(failedCheckAnnotation([{ ...source, path: "../src", end_line: 185 }])).toEqual({ excerpt: frame });
+});
+
 function step(conclusion: string, start: number, end: number) {
   return {
     conclusion,
