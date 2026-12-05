@@ -247,7 +247,7 @@ test("specific errors take precedence over Actions exit-code wrappers", async ()
   async function capture(log: string, message?: string, errorOutput?: string) {
     let annotations = 0;
     const result = await readFailureEvidence(
-      { ...action, blocker: { ...blocker, check: { ...check, errorOutput } } },
+      { ...action, blocker: { ...blocker, check: errorOutput === undefined ? check : { ...check, errorOutput } } },
       pr,
       new AbortController().signal,
       {
