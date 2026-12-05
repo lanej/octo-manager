@@ -39,6 +39,16 @@ Assignment `timeout_ms` is independent of clarification timing: it defaults to 3
 
 Implementation, publication, follow-up creation, and merging are separate authority decisions. Existing repository merging policy still controls automatic merging: production does not gain merge authority from an issue approval, comment, or clarification timeout. Changed repository policy invalidates recorded issue approvals. Malformed or unavailable policy blocks work; uncertain cancellation retains the assignment instead of starting another agent.
 
+## Filing a bug
+
+Use the destination repository's template to prepare and review the report. For Studio, print it with `studio skill --topic bug-report`.
+
+```sh
+octo-manager issue file --repo lanej/studio --title "Describe the symptom" --body-file report.md
+```
+
+The command returns the verified GitHub issue URL and request ID. It uses the account selected by `gh auth token --hostname github.com` and works outside a checkout without a running coordinator. If delivery is uncertain, repeat the same command with the reported `--request-id` and unchanged input. Octo looks for the saved issue before it reports success. If GitHub hasn't confirmed the write, inspect the destination before filing a replacement. Use `issue track` separately to start investigation.
+
 ## Commands
 
 Use a registered calling agent identity, through `--agent-id` or `OCTO_MANAGER_AGENT_ID`. Enrollment starts investigation on the shared scheduler. Configuration reloads and tracker observations are local coordinator work; opening the dashboard does not directly poll GitHub.
