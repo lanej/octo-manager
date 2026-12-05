@@ -99,6 +99,8 @@ message CheckBlocker {
   string check_name = 2;
   string head_sha = 3;
   string check_key = 4;
+  // Opening execution evidence. Provider-reported output is untrusted.
+  DomainCheckRecord check = 5;
 }
 // ReviewBlocker identifies a change-requesting review and its reviewed revision.
 message ReviewBlocker {
@@ -419,6 +421,12 @@ enum AssessmentDisposition {
   ASSESSMENT_DISPOSITION_NO_CHANGE_SUGGESTED = 2;
   ASSESSMENT_DISPOSITION_INSUFFICIENT_CONTEXT = 3;
 }
+// FailureEvidenceSource identifies the provider record used as the diagnostic.
+enum FailureEvidenceSource {
+  FAILURE_EVIDENCE_SOURCE_UNSPECIFIED = 0;
+  FAILURE_EVIDENCE_SOURCE_JOB_LOG = 1;
+  FAILURE_EVIDENCE_SOURCE_CHECK_ANNOTATION = 2;
+}
 // EvidenceAssessment retains an advisory result and its exact untrusted model-input text.
 message EvidenceAssessment {
   string id = 1;
@@ -434,6 +442,13 @@ message EvidenceAssessment {
   optional string untrusted_analysis = 10;
   optional string untrusted_evidence = 11;
   repeated AssessmentTransition history = 12;
+  // Explicit inspection can expose a bounded job log or annotation from the identified check.
+  optional string failed_check_id = 13;
+  optional string untrusted_failure_excerpt = 14;
+  optional string untrusted_failed_step = 15;
+  optional FailureEvidenceSource failure_source = 16;
+  optional string untrusted_failure_path = 17;
+  optional uint32 failure_line = 18;
 }
 // GetAssessmentRequest selects an assessment and optional explicit evidence inspection.
 message GetAssessmentRequest {

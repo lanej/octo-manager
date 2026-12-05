@@ -8,7 +8,7 @@ A queued Ready notice links the PR and asks its recipient to read the evidence. 
 `octo-manager read 1b70e435`
 ```
 
-The owner's `read` result includes the individual check results and a `readyOffer` for a current, unambiguous target. The offer names the PR URL, exact head, merge method and time Octo verified eligibility. The CLI supplies a `mergeCommand` scoped to that receipt and coordinator. For a status request, the recorded evidence answers the question. For an authorized merge, complete any outstanding task requirements and run the offered command. User and repository instructions still govern the decision.
+For a single current Ready item in Codex, `read` shows the PR URL, exact head, verification time, merge method and check results at the top level. Answer a status request from `checks`. If the task authorizes merging, complete any outstanding requirements and run `mergeCommand` for that receipt. In a mixed receipt the checks stay with their item, and a current, unambiguous offer appears in `readyOffer`. See [agent CLI output](cli-output.md) for the field contract.
 
 `merge ID` records receipt and queues a one-shot request for that notice’s exact head. `ack ID` records receipt without authorizing a merge. `message ID --full` exposes the linked PR, pinned head and merge method for inspection. Both mutation commands use the registered session identity from the environment, with the same explicit overrides. Observers and messages with multiple owner Ready targets have no merge offer. Other informational updates can share a message with one unambiguous merge target; the explicit merge command acknowledges all frozen members and merges only that target. Other notification kinds do not grant a merge target.
 

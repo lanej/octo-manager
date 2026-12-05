@@ -149,6 +149,7 @@ export function wireAction(a: Action, full = false) {
                 checkName: b.checkName,
                 headSha: b.headSha,
                 checkKey: b.checkKey,
+                ...(b.check === undefined ? {} : { check: wire(DomainCheckRecordSchema, b.check) }),
               },
             }
           : b.kind === "check_results"

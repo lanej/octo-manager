@@ -63,6 +63,9 @@ export class Messages {
       delete item.untrustedBody;
       if (!item.applicable) continue;
       const row = this.store.tracking.inbox.get(item.id);
+      const action = item.source.case === "action" ? item.source.value.action : undefined;
+      if (action?.blocker.case === "checkFailed" || action?.blocker.case === "checkResults")
+        item.prUrl = this.store.tracking.prContext(action.prId).url;
       const current = !row ? undefined : this.presentation?.(row);
       if (
         frozenTarget &&

@@ -9,12 +9,16 @@ import { defaultTrackingConfig } from "../src/tracking/config.js";
 import { readObservation, GitHubObservationChangedError } from "../src/tracking/github.js";
 import {
   checkReplaces,
+  checkRunObservation,
   checkEvidence,
   checksFinished,
   CheckWatchState,
   storedCheckEvidence,
 } from "../src/tracking/checks.js";
+import { wireAction } from "../src/tracking/rpc.js";
+import { agentMessage } from "../src/tracking/messages.js";
 import { currentChecks } from "../src/tracking/policy.js";
+import { receiptContext } from "../src/merging/receipts.js";
 import { currentMergeChecks } from "../src/merging/checks.js";
 import { wire, unwire } from "../src/api/codec.js";
 import { GitHubRateLimitError } from "../src/github/reads.js";
@@ -120,9 +124,98 @@ function job(id: number) {
     name: `job-${String(checkId)}`,
     status: "completed",
     conclusion: checkId === 1 ? "failure" : "success",
+    started_at: "2026-01-01T02:00:00Z",
+    completed_at: "2026-01-01T02:01:32Z",
     check_run_url: `https://api.github.com/repos/owner/repo/check-runs/${String(checkId)}`,
   };
 }
+
+test("check duration uses reported execution timestamps and distinguishes zero from unknown", () => {
+  const run = {
+    id: 1,
+    name: "build",
+    head_sha: "head",
+    status: "completed",
+    conclusion: "success",
+    created_at: "2026-01-01T01:00:00Z",
+    started_at: "2026-01-01T02:00:00Z",
+    completed_at: "2026-01-01T02:00:02.500Z",
+  };
+  expect(checkRunObservation(run, url).durationMs).toBe(2500);
+  expect(checkRunObservation({ ...run, completed_at: run.started_at }, url).durationMs).toBe(0);
+  for (const change of [
+    { started_at: null },
+    { completed_at: null },
+    { status: "in_progress" },
+    { completed_at: "invalid" },
+    { completed_at: run.created_at },
+  ])
+    expect(checkRunObservation({ ...run, ...change }, url).durationMs).toBeUndefined();
+});
+
+test("failed check output is bounded, frozen and available only on explicit inspection", async () => {
+  const raw = {
+    id: 1,
+    name: "lint",
+    head_sha: "head",
+    status: "completed",
+    conclusion: "failure",
+    output: { title: "lint failed", summary: "See the report", text: "setup noise\nerror TS2322: incompatible type" },
+  };
+  const check = checkRunObservation(raw, url);
+  expect(check.errorOutput).toBe("error TS2322: incompatible type");
+  expect(checkRunObservation({ ...raw, conclusion: "success" }, url).errorOutput).toBeUndefined();
+  expect(checkRunObservation({ ...raw, status: "in_progress" }, url).errorOutput).toBeUndefined();
+  expect(checkRunObservation({ ...raw, output: null }, url).errorOutput).toBeUndefined();
+  expect(checkRunObservation({ ...raw, output: { title: "Error: lint failed" } }, url).errorOutput).toBe(
+    "Error: lint failed",
+  );
+  const long = checkRunObservation({ ...raw, output: { summary: "Error: " + "🔴".repeat(500) } }, url);
+  expect(Buffer.byteLength(long.errorOutput ?? "")).toBeLessThanOrEqual(480);
+  expect(long.errorOutput).toStartWith("Error:");
+
+  const directory = await mkdtemp(join(tmpdir(), "octo-check-output-"));
+  const store = new Store(directory);
+  try {
+    const tracked = store.tracking.track(url, target);
+    store.tracking.observe(tracked.id, observation([check]), defaultTrackingConfig());
+    const action = store.tracking.actions(tracked.id).find((row) => row.blocker.kind === "check_failed");
+    if (action === undefined) throw new Error("Missing failed check action");
+    expect(wireAction(action, true).blocker).toMatchObject({
+      case: "checkFailed",
+      value: { check: { conclusion: "failure", errorOutput: "error TS2322: incompatible type" } },
+    });
+    expect(wireAction(action).blocker.case).toBeUndefined();
+    expect(agentMessage(action, url, "12345678-0000-4000-8000-000000000000")).not.toContain("TS2322");
+    expect(storedCheckEvidence(observation([check]).checks)).toEqual({ state: "complete", value: [check] });
+  } finally {
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a later duration preserves check readiness and the frozen completion result", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "octo-check-timing-"));
+  const store = new Store(directory);
+  const config = defaultTrackingConfig();
+  try {
+    const tracked = store.tracking.track(url, target);
+    const check = old(1, "success");
+    const register = (evidence: CheckObservation) => {
+      store.tracking.observe(tracked.id, observation([evidence]), config);
+      return receiptContext(store.merging, store.tracking.pr(tracked.id));
+    };
+    const original = register(check);
+    const actions = store.tracking.actions(tracked.id);
+    expect(actions.some((action) => action.blocker.kind === "check_results")).toBe(true);
+    expect(register({ ...check, durationMs: 2500 })).toBe(original);
+    expect(store.tracking.actions(tracked.id)).toEqual(actions);
+    expect(register({ ...check, conclusion: "failure" })).not.toBe(original);
+  } finally {
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("ordinary refresh repairs a persisted old-attempt watch and retains raw failure audit", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-check-reconcile-"));
@@ -159,6 +252,7 @@ test("ordinary refresh repairs a persisted old-attempt watch and retains raw fai
     if (latest.checks.state === "unavailable") throw new Error("Missing checks");
     expect(latest.checks.value.find((c) => c.id === "run:1")).toMatchObject({
       conclusion: "failure",
+      durationMs: 92000,
       workflowRunId: 9,
       workflowRunAttempt: 1,
     });
@@ -255,7 +349,7 @@ test("ten-lookup budget skips a large present set and progresses beyond a failin
 });
 
 test("lineage survives wire/storage roundtrips and only proves same-run later-attempt replacement", () => {
-  const enriched = { ...old(1), workflowRunId: 9, workflowRunAttempt: 1 };
+  const enriched = { ...old(1, "success"), workflowRunId: 9, workflowRunAttempt: 1, durationMs: 12500 };
   const evidence = { state: "complete" as const, value: [enriched] };
   expect(unwire(DomainCheckEvidenceSchema, wire(DomainCheckEvidenceSchema, evidence))).toEqual(evidence);
   expect(storedCheckEvidence(evidence)).toEqual(evidence);

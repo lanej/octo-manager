@@ -10,6 +10,15 @@ import type { MergeSnapshot } from "./github.js";
 import type { MergeStore } from "./store.js";
 import type { MessagePresentation, ReceiptTarget } from "./receipt-types.js";
 
+// Timing and provider diagnostics may arrive late without changing merge eligibility.
+function eligibilityChecks(evidence: PRObservation["checks"] | undefined) {
+  if (evidence === undefined || evidence.state === "unavailable") return evidence;
+  return {
+    ...evidence,
+    value: evidence.value.map((check) => ({ ...check, durationMs: undefined, errorOutput: undefined })),
+  };
+}
+
 // Observation time alone does not invalidate the decision. Evidence and authority do.
 export function receiptContext(store: MergeStore, pr: TrackedPR): string {
   const o = pr.observation;
@@ -20,8 +29,8 @@ export function receiptContext(store: MergeStore, pr: TrackedPR): string {
     o?.targetBase,
     o?.lifecycle,
     o?.mergeability,
-    o?.checks,
-    o?.workflows,
+    eligibilityChecks(o?.checks),
+    eligibilityChecks(o?.workflows),
     o?.reviews,
     !o ? undefined : feedbackKey(o),
     graphKey(store.dependencies(), pr.id),

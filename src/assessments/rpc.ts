@@ -1,4 +1,4 @@
-import { AssessmentState, AssessmentDisposition } from "../gen/octomanager/v2/tracking_pb.js";
+import { AssessmentState, AssessmentDisposition, FailureEvidenceSource } from "../gen/octomanager/v2/tracking_pb.js";
 import type { Assessment, AssessmentResult } from "./contracts.js";
 
 const states: Record<Assessment["state"], AssessmentState> = {
@@ -32,6 +32,19 @@ export function wireAssessment(item: Assessment, full = false) {
     ...(full
       ? {
           untrustedEvidence: item.input.evidence,
+          ...(item.failure?.headSha === item.input.headSha
+            ? {
+                failedCheckId: item.failure.checkId,
+                untrustedFailureExcerpt: item.failure.excerpt,
+                failureSource:
+                  item.failure.source === "check_annotation"
+                    ? FailureEvidenceSource.CHECK_ANNOTATION
+                    : FailureEvidenceSource.JOB_LOG,
+                ...(item.failure.path === undefined ? {} : { untrustedFailurePath: item.failure.path }),
+                ...(item.failure.line === undefined ? {} : { failureLine: item.failure.line }),
+                ...(item.failure.step === undefined ? {} : { untrustedFailedStep: item.failure.step }),
+              }
+            : {}),
           ...(!item.result
             ? {}
             : {

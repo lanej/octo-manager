@@ -16,6 +16,8 @@ const check = Type.Object({
   status: string,
   conclusion: string,
   at: number,
+  durationMs: Type.Optional(Type.Integer({ minimum: 0 })),
+  errorOutput: Type.Optional(Type.String({ maxLength: 480 })),
   url: string,
   workflowRunId: Type.Optional(number),
   workflowRunAttempt: Type.Optional(number),
@@ -54,6 +56,7 @@ export const blocker = Type.Union([
     checkName: string,
     headSha: string,
     checkKey: string,
+    check: Type.Optional(check),
   }),
   Type.Object({ kind: Type.Literal("changes_requested"), reviewId: string, reviewer: string, reviewedHeadSha: string }),
 ]);

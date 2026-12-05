@@ -7,6 +7,7 @@ import {
   NotificationItemSchema,
   type ReadNotificationMessageResponse,
 } from "../gen/octomanager/v2/notifications_pb.js";
+import { checkRow, failedCheckItem } from "./check-output.js";
 
 const bookkeeping = new Set([
   "recipientAgentId",
@@ -34,24 +35,68 @@ function strip(value: unknown): unknown {
   );
 }
 
+const knownMethods: Partial<Record<DomainReceiptTargetMethod, string>> = {
+  [DomainReceiptTargetMethod.SQUASH]: "squash",
+  [DomainReceiptTargetMethod.MERGE]: "merge",
+  [DomainReceiptTargetMethod.REBASE]: "rebase",
+};
+
+function singleReadyRead(response: ReadNotificationMessageResponse, mergeCommand?: string) {
+  const { message, readyOffer } = response;
+  if (!readyOffer || message?.items.length !== 1) return undefined;
+  const item = message.items[0];
+  if (item?.applicable !== true || item.source.case !== "action" || item.source.value.assessment !== undefined)
+    return undefined;
+  const action = item.source.value.action;
+  const method = knownMethods[readyOffer.method];
+  if (
+    method === undefined ||
+    action?.blocker.case !== "checkResults" ||
+    action.blocker.value.headSha !== readyOffer.head
+  )
+    return undefined;
+
+  return {
+    status: "ready",
+    summary: message.summary,
+    prUrl: readyOffer.prUrl,
+    head: readyOffer.head,
+    checkedAtMs: readyOffer.checkedAtMs.toString(),
+    checks: action.blocker.value.checks.map(checkRow),
+    method,
+    mergeCommand,
+    itemId: item.id,
+    acknowledgedAtMs: item.acknowledgedAtMs?.toString(),
+  };
+}
+
 export function readOutput(response: ReadNotificationMessageResponse, agent: boolean, mergeCommand?: string): unknown {
+  const message = response.message;
+  if (agent && message?.items.length === 1) {
+    const item = message.items[0];
+    const projection =
+      response.readyOffer === undefined && item ? failedCheckItem(item) : singleReadyRead(response, mergeCommand);
+    if (projection)
+      return strip({
+        ...projection,
+        receiptId: message.id,
+        instructions: response.instructions.map(({ itemIds, instructions }) => ({ itemIds, instructions })),
+        evidenceWarning: response.evidenceWarning,
+      });
+  }
   const json = record(toJson(ReadNotificationMessageResponseSchema, response));
-  if (response.message !== undefined)
+  if (message !== undefined)
     json["message"] = {
-      ...record(toJson(NotificationMessageSchema, response.message)),
-      items: response.message.items.map((item) => ({
-        ...record(toJson(NotificationItemSchema, item)),
-        applicable: item.applicable,
-      })),
+      ...record(toJson(NotificationMessageSchema, message)),
+      items: message.items.map((item) => {
+        const failure = agent ? failedCheckItem(item) : undefined;
+        if (failure) return { id: item.id, applicable: true, ...failure };
+        return { ...record(toJson(NotificationItemSchema, item)), applicable: item.applicable };
+      }),
     };
   const offer = response.readyOffer;
   if (offer === undefined) return agent ? strip(json) : json;
   const { readyOffer, ...details } = json;
-  const knownMethods: Partial<Record<DomainReceiptTargetMethod, string>> = {
-    [DomainReceiptTargetMethod.SQUASH]: "squash",
-    [DomainReceiptTargetMethod.MERGE]: "merge",
-    [DomainReceiptTargetMethod.REBASE]: "rebase",
-  };
   const method = knownMethods[offer.method];
   const output = {
     readyOffer: method === undefined ? readyOffer : { ...record(readyOffer), method, mergeCommand },

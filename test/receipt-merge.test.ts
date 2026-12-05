@@ -261,22 +261,21 @@ test("Ready offers one read command; hook receipt alone cannot merge; explicit C
     expect(readCode, readError).toBe(0);
     const receipt = record(JSON.parse(readStdout));
     expect(receipt).toMatchObject({
-      readyOffer: { prUrl: url, head, method: "squash", checkedAtMs: "1000" },
-      message: {
-        summary: readySummary,
-        items: [
-          {
-            summary: readySummary,
-            applicable: true,
-            action: { action: { checkResults: { headSha: head, checks: [{ name: "CI", conclusion: "success" }] } } },
-          },
-        ],
-      },
+      status: "ready",
+      summary: readySummary,
+      prUrl: url,
+      head,
+      method: "squash",
+      checkedAtMs: "1000",
+      receiptId: f.notice.dispatchId,
+      checks: [{ name: "CI", conclusion: "success" }],
     });
+    expect(receipt).not.toHaveProperty("readyOffer");
+    expect(receipt).not.toHaveProperty("message");
     expect(f.reads).toBe(before);
     expect(f.writes).toBe(0);
     expect(f.coordinator.store.merging.entries()).toHaveLength(0);
-    const mergeCommand = record(receipt["readyOffer"])["mergeCommand"];
+    const mergeCommand = receipt["mergeCommand"];
     assert(typeof mergeCommand === "string" && mergeCommand.startsWith("octo-manager merge "));
     expect(mergeCommand).toContain(f.notice.dispatchId);
     // Run the offered arguments verbatim against the source CLI without an installed executable or ambient identity.
@@ -1263,8 +1262,16 @@ test("a readiness-only receipt inspects its underlying action through the one pu
     const reads = f.reads;
     const read = () => messages.read(version.dispatchId, f.pr.ownerAgentId);
     expect(readOutput(read(), true)).toMatchObject({
-      readyOffer: { prUrl: url, head, method: "squash", checkedAtMs: "1000" },
-      message: { summary: readySummary, items: [{ summary: readySummary, acknowledgedAtMs: "1000" }] },
+      status: "ready",
+      receiptId: version.dispatchId,
+      itemId: ready.id,
+      acknowledgedAtMs: "1000",
+      checkedAtMs: "1000",
+      summary: readySummary,
+      prUrl: url,
+      head,
+      method: "squash",
+      checks: [{ name: "CI", conclusion: "success" }],
     });
     f.advance();
     const expired = read();

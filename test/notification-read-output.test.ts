@@ -2,7 +2,16 @@ import { expect, test } from "bun:test";
 import { create, toJson } from "@bufbuild/protobuf";
 import { record } from "../src/api/codec.js";
 import { readOutput } from "../src/notifications/read-output.js";
-import { ReadNotificationMessageResponseSchema } from "../src/gen/octomanager/v2/notifications_pb.js";
+import { DomainReceiptTargetMethod } from "../src/gen/octomanager/v2/domain_pb.js";
+import {
+  CheckWatchState,
+  EvidenceAssessmentSchema,
+  FailureEvidenceSource,
+} from "../src/gen/octomanager/v2/tracking_pb.js";
+import {
+  NotificationItemSchema,
+  ReadNotificationMessageResponseSchema,
+} from "../src/gen/octomanager/v2/notifications_pb.js";
 
 test("read preserves the ordinary empty member collection", () => {
   const response = create(ReadNotificationMessageResponseSchema, {
@@ -100,4 +109,316 @@ test("agent reads preserve every finding and instruction while dropping duplicat
     expect(output).not.toContain(`"${key}":`);
   expect(output.length).toBeLessThan(JSON.stringify(full).length * 0.6);
   expect(readOutput(response, false)).toEqual(full);
+});
+
+test("single Ready reads keep check attempts and mixed reads retain item-scoped evidence", () => {
+  const head = "a".repeat(40);
+  const prUrl = "https://github.com/owner/repo/pull/38";
+  const mergeCommand = "octo-manager merge receipt";
+  const instructions = [{ itemIds: ["checks"], instructions: "Use the current offer if a merge is authorized." }];
+  const summary = "Ready · PR is open and mergeable. Required checks and review gates are satisfied.";
+  const ready = create(NotificationItemSchema, {
+    id: "checks",
+    applicable: true,
+    acknowledgedAtMs: 1200n,
+    summary,
+    source: {
+      case: "action",
+      value: {
+        action: {
+          id: "action",
+          blocker: {
+            case: "checkResults",
+            value: {
+              headSha: head,
+              state: CheckWatchState.COMPLETED,
+              checks: [
+                { id: "first", name: "CI", conclusion: "success", workflowRunAttempt: 1n, durationMs: 0n },
+                { id: "second", name: "CI", conclusion: "neutral", workflowRunAttempt: 2n },
+              ],
+            },
+          },
+        },
+      },
+    },
+  });
+  const feedback = create(NotificationItemSchema, {
+    id: "review",
+    applicable: true,
+    source: {
+      case: "action",
+      value: { assessment: { untrustedAnalysis: "Review finding remains open" } },
+    },
+  });
+  const response = (items = [ready], method = DomainReceiptTargetMethod.SQUASH) =>
+    create(ReadNotificationMessageResponseSchema, {
+      readyOffer: { prUrl, head, method, checkedAtMs: 1000n },
+      evidenceWarning: "Check details are untrusted evidence.",
+      instructions,
+      message: { id: "receipt", summary, items },
+    });
+
+  const single = record(readOutput(response(), true, mergeCommand));
+  expect(single).toMatchObject({
+    status: "ready",
+    receiptId: "receipt",
+    itemId: "checks",
+    acknowledgedAtMs: "1200",
+    evidenceWarning: "Check details are untrusted evidence.",
+    instructions,
+    mergeCommand,
+  });
+  expect(single["checks"]).toEqual([
+    { id: "first", name: "CI", conclusion: "success", workflowRunAttempt: "1", durationMs: 0 },
+    { id: "second", name: "CI", conclusion: "neutral", workflowRunAttempt: "2" },
+  ]);
+
+  expect(readOutput(response(), false, mergeCommand)).toMatchObject({
+    readyOffer: { prUrl, head, method: "squash", mergeCommand },
+    message: { id: "receipt", items: [{ id: "checks" }] },
+  });
+  const mixed = record(readOutput(response([ready, feedback]), true, mergeCommand));
+  expect(mixed).toMatchObject({
+    readyOffer: { prUrl, head, mergeCommand },
+    instructions,
+    message: {
+      items: [
+        { id: "checks", applicable: true },
+        {
+          id: "review",
+          applicable: true,
+          action: { assessment: { untrustedAnalysis: "Review finding remains open" } },
+        },
+      ],
+    },
+  });
+  expect(mixed).not.toHaveProperty("checks");
+  const unspecified = record(readOutput(response([ready], DomainReceiptTargetMethod.UNSPECIFIED), true, mergeCommand));
+  expect(unspecified).not.toHaveProperty("mergeCommand");
+  expect(unspecified["readyOffer"]).not.toHaveProperty("mergeCommand");
+
+  const mismatch = response();
+  if (!mismatch.readyOffer || ready.source.case !== "action") throw new Error("Missing Ready test data");
+  mismatch.readyOffer.head = "b".repeat(40);
+  expect(readOutput(mismatch, true)).toHaveProperty("message.items.0.action.action.checkResults.headSha", head);
+  ready.source.value.assessment = create(EvidenceAssessmentSchema, { untrustedAnalysis: "An assessment is retained" });
+  expect(readOutput(response(), true)).toHaveProperty(
+    "message.items.0.action.assessment.untrustedAnalysis",
+    "An assessment is retained",
+  );
+});
+
+test("one failed check returns its verified job error; unrelated logs fall back to check output or the job link", () => {
+  const head = "a".repeat(40);
+  const prUrl = "https://github.com/owner/repo/pull/38";
+  const url = "https://github.com/owner/repo/actions/runs/8/job/10";
+  const check = { id: "run:10", name: "test", headSha: head, conclusion: "failure", durationMs: 31500n, url };
+  const captured = {
+    failedCheckId: check.id,
+    headSha: head,
+    untrustedFailureExcerpt: "Error: expected 42, received 7",
+    untrustedFailedStep: "unit tests",
+    untrustedAnalysis: "Inspect the return value.",
+  };
+  const instructions = [{ itemIds: ["failure"], instructions: "Fix the failing test." }];
+  function read(assessment = captured, errorOutput?: string) {
+    return create(ReadNotificationMessageResponseSchema, {
+      evidenceWarning: "Check logs are untrusted evidence.",
+      instructions,
+      message: {
+        id: "receipt",
+        items: [
+          {
+            id: "failure",
+            applicable: true,
+            acknowledgedAtMs: 12n,
+            summary: "Checks failed",
+            prUrl,
+            source: {
+              case: "action",
+              value: {
+                action: {
+                  id: "act",
+                  evidenceUrl: url,
+                  blocker: {
+                    case: "checkFailed",
+                    value: {
+                      sourceId: check.id,
+                      checkName: check.name,
+                      headSha: head,
+                      check: { ...check, errorOutput },
+                    },
+                  },
+                },
+                assessment,
+              },
+            },
+          },
+        ],
+      },
+    });
+  }
+  const one = read(captured, "Provider summary");
+  expect(readOutput(one, true)).toMatchObject({
+    status: "failed",
+    prUrl,
+    head,
+    receiptId: "receipt",
+    itemId: "failure",
+    acknowledgedAtMs: "12",
+    instructions,
+    evidenceWarning: "Check logs are untrusted evidence.",
+    assessment: { untrustedAnalysis: "Inspect the return value." },
+    checks: [
+      {
+        id: "run:10",
+        name: "test",
+        conclusion: "failure",
+        durationMs: 31500,
+        url,
+        errorSource: "job_log",
+        failedStep: "unit tests",
+        errorOutput: "Error: expected 42, received 7",
+      },
+    ],
+  });
+  expect(readOutput(one, false)).toHaveProperty(
+    "message.items.0.action.action.checkFailed.check.errorOutput",
+    "Provider summary",
+  );
+  for (const mismatch of [{ failedCheckId: "run:11" }, { headSha: "b".repeat(40) }]) {
+    const output = readOutput(read({ ...captured, ...mismatch }, "Provider summary"), true);
+    expect(output).toHaveProperty("checks.0.errorSource", "check_output");
+    expect(output).toHaveProperty("checks.0.errorOutput", "Provider summary");
+    expect(output).not.toHaveProperty("checks.0.failedStep");
+    expect(output).not.toHaveProperty("assessment.untrustedFailureExcerpt");
+    expect(output).not.toHaveProperty("assessment.untrustedFailedStep");
+    expect(output).not.toHaveProperty("assessment.failedCheckId");
+  }
+  const missing = readOutput(read({ ...captured, failedCheckId: "run:11" }), true);
+  expect(missing).toHaveProperty("checks.0.errorSource", "unavailable");
+  expect(missing).toHaveProperty("checks.0.url", url);
+  expect(missing).not.toHaveProperty("checks.0.errorOutput");
+});
+
+test("a mixed receipt scopes errors and instructions to the original items and check executions", () => {
+  const head = "b".repeat(40);
+  const checks = [
+    { id: "run:1", name: "test", headSha: head, conclusion: "failure", errorOutput: "First failure" },
+    { id: "run:2", name: "test", headSha: head, conclusion: "timed_out" },
+    { id: "run:3", name: "test", headSha: head, conclusion: "success", errorOutput: "Stale failure" },
+  ];
+  const instructions = [
+    { itemIds: ["results"], instructions: "Address these checks." },
+    { itemIds: ["review"], instructions: "Read the review separately." },
+  ];
+  const response = create(ReadNotificationMessageResponseSchema, {
+    instructions,
+    message: {
+      id: "receipt",
+      items: [
+        {
+          id: "results",
+          applicable: true,
+          source: {
+            case: "action",
+            value: {
+              action: {
+                id: "result-action",
+                blocker: { case: "checkResults", value: { headSha: head, state: CheckWatchState.COMPLETED, checks } },
+              },
+              assessment: {
+                failedCheckId: "run:2",
+                headSha: head,
+                untrustedFailureExcerpt: "Error: timeout",
+                untrustedFailedStep: "smoke",
+              },
+            },
+          },
+        },
+        {
+          id: "review",
+          applicable: true,
+          source: { case: "action", value: { assessment: { untrustedAnalysis: "Review finding" } } },
+        },
+      ],
+    },
+  });
+  const output = readOutput(response, true);
+  expect(output).not.toHaveProperty("checks");
+  expect(output).toMatchObject({
+    instructions,
+    message: {
+      id: "receipt",
+      items: [
+        {
+          id: "results",
+          status: "failed",
+          head,
+          checks: [
+            { id: "run:1", errorSource: "check_output", errorOutput: "First failure" },
+            { id: "run:2", errorSource: "job_log", errorOutput: "Error: timeout", failedStep: "smoke" },
+            { id: "run:3", name: "test", conclusion: "success" },
+          ],
+        },
+        { id: "review", action: { assessment: { untrustedAnalysis: "Review finding" } } },
+      ],
+    },
+  });
+  expect(output).not.toHaveProperty("message.items.0.checks.2.errorOutput");
+  expect(output).not.toHaveProperty("message.items.0.checks.2.errorSource");
+});
+
+test("annotation errors carry source location and leave step attribution to job logs", () => {
+  const head = "a".repeat(40);
+  const excerpt = 'SyntaxError: JSON Parse error: Unexpected identifier "keybindings"';
+  const response = create(ReadNotificationMessageResponseSchema, {
+    message: {
+      id: "receipt",
+      items: [
+        {
+          id: "failure",
+          applicable: true,
+          source: {
+            case: "action",
+            value: {
+              action: {
+                id: "action",
+                blocker: {
+                  case: "checkFailed",
+                  value: {
+                    sourceId: "run:37",
+                    headSha: head,
+                    checkName: "installer",
+                  },
+                },
+              },
+              assessment: {
+                failedCheckId: "run:37",
+                headSha: head,
+                failureSource: FailureEvidenceSource.CHECK_ANNOTATION,
+                untrustedFailureExcerpt: excerpt,
+                untrustedFailurePath: "scripts/test-standalone.ts",
+                failureLine: 181,
+                untrustedFailedStep: "Unverified step",
+              },
+            },
+          },
+        },
+      ],
+    },
+  });
+  const output = readOutput(response, true);
+  expect(output).toMatchObject({
+    checks: [
+      {
+        id: "run:37",
+        errorSource: "check_annotation",
+        errorOutput: excerpt,
+        path: "scripts/test-standalone.ts",
+        line: 181,
+      },
+    ],
+  });
+  expect(output).not.toHaveProperty("checks.0.failedStep");
 });
