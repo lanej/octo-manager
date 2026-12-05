@@ -50,7 +50,7 @@ Queued readiness presentation can replace an ordinary completion title with the 
 
 | Readiness label | Meaning |
 | --- | --- |
-| `Ready` | Current eligibility was confirmed for the frozen target; explicit retrieval exposes the pinned merge target when applicable. |
+| `Ready` | Current eligibility was confirmed for the frozen target; an owner read returns the PR URL, commit, merge method, verification time and a command for an already authorized merge. |
 | `Checks complete · review status unavailable` | Review coverage is unavailable; completion is not a clean-review signal. |
 | `Checks complete · merge prerequisites not met` | A prerequisite remains; inspect the typed item for the outstanding state. |
 | `Checks complete · Review feedback requires owner assessment` | Feedback requires owner assessment before readiness can be recorded. |

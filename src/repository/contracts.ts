@@ -94,7 +94,8 @@ export const defaults: Record<NotificationState, string> = {
   merge_conflict: "Inspect and resolve the merge conflict using the installed project guidance.",
   dependencies_pending: "Inspect and report the remaining prerequisites.",
   owner_review_required: "Review the current head and record readiness when satisfied.",
-  ready: "Review the current head and proceed with the requested merge workflow.",
+  ready:
+    "Use the check results in this read. Complete any outstanding task requirements. Use a returned merge command only if the user requested a merge. Report routine status only when requested.",
   merged: "Report completion and perform the configured post-merge follow-up.",
   merge_uncertain: "Inspect reconciliation evidence before retrying the merge.",
   merge_blocked: "Inspect and address the reported merge blocker.",

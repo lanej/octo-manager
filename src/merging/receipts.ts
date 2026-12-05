@@ -130,6 +130,7 @@ export class ReceiptMerges {
       ? {
           summary: "Ready",
           status: "ready",
+          checkedAt: cached.checkedAt,
           ...(message.recipientAgentId === pr.ownerAgentId ? { mergeTarget: cached.target } : {}),
         }
       : {

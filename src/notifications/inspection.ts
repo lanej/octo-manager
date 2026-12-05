@@ -63,6 +63,12 @@ function lookup<T extends { id: string }>(read: () => T[]) {
 export type MessageSnapshot = Pick<DigestRevision, "dispatchId" | "body" | "messageIds" | "createdAt" | "mergeTarget">;
 type Sources = Pick<Store, "tracking" | "assessments" | "merging" | "issues" | "submissions">;
 
+export function summarizeItems(items: readonly { summary: string }[]): string {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item.summary, (counts.get(item.summary) ?? 0) + 1);
+  return [...counts].map(([label, count]) => (count === 1 ? label : `${label} (${String(count)})`)).join(" · ");
+}
+
 export function inspectMessage(
   store: Sources,
   snapshot: MessageSnapshot,
@@ -217,15 +223,10 @@ export function inspectMessage(
         );
     }
   });
-  const counts = new Map<string, number>();
-  for (const item of items) counts.set(item.summary, (counts.get(item.summary) ?? 0) + 1);
-  const summary = [...counts]
-    .map(([label, count]) => (count === 1 ? label : `${label} (${String(count)})`))
-    .join(" · ");
   return create(NotificationMessageSchema, {
     id: snapshot.dispatchId,
     recipientAgentId: recipient,
-    summary,
+    summary: summarizeItems(items),
     items,
     createdAtMs: BigInt(snapshot.createdAt),
     ...(full ? { untrustedBody: snapshot.body } : {}),

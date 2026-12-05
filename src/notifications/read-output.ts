@@ -1,4 +1,5 @@
 import { toJson } from "@bufbuild/protobuf";
+import { DomainReceiptTargetMethod } from "../gen/octomanager/v2/domain_pb.js";
 import { record } from "../api/codec.js";
 import {
   ReadNotificationMessageResponseSchema,
@@ -33,7 +34,7 @@ function strip(value: unknown): unknown {
   );
 }
 
-export function readOutput(response: ReadNotificationMessageResponse, agent: boolean): unknown {
+export function readOutput(response: ReadNotificationMessageResponse, agent: boolean, mergeCommand?: string): unknown {
   const json = record(toJson(ReadNotificationMessageResponseSchema, response));
   if (response.message !== undefined)
     json["message"] = {
@@ -43,5 +44,18 @@ export function readOutput(response: ReadNotificationMessageResponse, agent: boo
         applicable: item.applicable,
       })),
     };
-  return agent ? strip(json) : json;
+  const offer = response.readyOffer;
+  if (offer === undefined) return agent ? strip(json) : json;
+  const { readyOffer, ...details } = json;
+  const knownMethods: Partial<Record<DomainReceiptTargetMethod, string>> = {
+    [DomainReceiptTargetMethod.SQUASH]: "squash",
+    [DomainReceiptTargetMethod.MERGE]: "merge",
+    [DomainReceiptTargetMethod.REBASE]: "rebase",
+  };
+  const method = knownMethods[offer.method];
+  const output = {
+    readyOffer: method === undefined ? readyOffer : { ...record(readyOffer), method, mergeCommand },
+    ...details,
+  };
+  return agent ? strip(output) : output;
 }
