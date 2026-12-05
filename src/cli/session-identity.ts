@@ -1,22 +1,39 @@
+import { TrackingHarness } from "../tracking/types.js";
 import type { Options } from "./contracts.js";
 
-export const missingIdentity =
-  "Run from a registered Codex or Pi session (CODEX_THREAD_ID or PI_SESSION_ID), set OCTO_MANAGER_AGENT_ID, or pass --agent-id.";
+const sessionVariables: ReadonlyArray<readonly [TrackingHarness, string]> = [
+  [TrackingHarness.Codex, "CODEX_THREAD_ID"],
+  [TrackingHarness.Pi, "PI_SESSION_ID"],
+  [TrackingHarness.Claude, "CLAUDE_CODE_SESSION_ID"],
+  [TrackingHarness.OpenCode, "OPENCODE_SESSION_ID"],
+  [TrackingHarness.Gemini, "GEMINI_SESSION_ID"],
+  [TrackingHarness.Copilot, "COPILOT_SESSION_ID"],
+];
 
-export function sessionTarget(values: Options) {
-  const codex = process.env["CODEX_THREAD_ID"]?.trim() ?? "";
-  const pi = process.env["PI_SESSION_ID"]?.trim() ?? "";
+export function sessionTarget(values: Options, registered = true) {
   const thread = values["thread-id"]?.trim();
   if (thread === "") throw new Error("--thread-id requires a nonblank session ID.");
-  if (thread === undefined && values.harness === undefined && codex !== "" && pi !== "")
+
+  const candidates = sessionVariables.flatMap(([harness, variable]) => {
+    if (values.harness !== undefined && !Object.is(values.harness, harness)) return [];
+    const sessionId = process.env[variable]?.trim() ?? "";
+    return sessionId === "" ? [] : [{ harness, variable, sessionId }];
+  });
+  if (thread === undefined && candidates.length > 1) {
+    const variables = candidates.map(({ variable }) => variable).join(", ");
     throw new Error(
-      "Both CODEX_THREAD_ID and PI_SESSION_ID are set. Specify --harness where available or pass --agent-id.",
+      `Multiple agent session variables are set (${variables}). Pass --harness or --agent-id where supported.`,
     );
-  const harness = values.harness ?? (thread !== undefined || pi === "" ? "codex" : "pi");
-  const sessionId = thread ?? (harness === "codex" ? codex : harness === "pi" ? pi : "");
-  if (sessionId === "") throw new Error(missingIdentity);
+  }
+  const candidate = candidates[0];
+  const sessionId = thread ?? candidate?.sessionId;
+  if (sessionId === undefined)
+    throw new Error(
+      "No agent session ID found. Run from a supported agent session or pass --harness and --thread-id." +
+        (registered ? " You can also pass --agent-id or set OCTO_MANAGER_AGENT_ID." : ""),
+    );
   return {
-    harness,
+    harness: values.harness ?? (thread === undefined ? candidate?.harness : undefined) ?? TrackingHarness.Codex,
     sessionId,
     endpoint: values.endpoint ?? process.env["OCTO_MANAGER_ENDPOINT"]?.trim() ?? "",
   };

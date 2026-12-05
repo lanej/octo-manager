@@ -33,7 +33,7 @@ export function requestReceiptMerge(
 
   if (expectedPr !== undefined || expectedHead !== undefined) {
     if (expectedPr === undefined || expectedHead === undefined)
-      throw new Error("Invalid Pi merge request: expected PR and head are required together");
+      throw new Error("Invalid inbox merge request: expected PR and head are required together");
     return store.transaction(() => receipts.requestFromInbox(receiptId, recipient, expectedPr, expectedHead));
   }
 

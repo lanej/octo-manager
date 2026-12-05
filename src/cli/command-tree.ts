@@ -187,6 +187,7 @@ export function commandTree(
       if (
         spec.capability !== "merging" &&
         spec.capability !== "notifications" &&
+        !["track", "register-agent", "assign", "inbox"].includes(spec.route) &&
         values["thread-id"] === undefined &&
         environmentThread !== undefined
       )

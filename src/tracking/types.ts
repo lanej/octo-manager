@@ -7,15 +7,27 @@ export type UnixMillis = number;
 export enum TrackingHarness {
   Codex = "codex",
   Pi = "pi",
+  Claude = "claude",
+  OpenCode = "opencode",
+  Gemini = "gemini",
+  Copilot = "copilot",
+  Cursor = "cursor",
+}
+
+const pullInboxHarnesses = new Set<string>(
+  Object.values(TrackingHarness).filter((harness) => harness !== TrackingHarness.Codex),
+);
+
+export function usesNativePullInbox(harness: string): boolean {
+  return pullInboxHarnesses.has(harness);
 }
 
 export function supportedTrackingTarget(target: AgentTarget): boolean {
-  return (
-    Object.is(target.harness, TrackingHarness.Codex) ||
-    (Object.is(target.harness, TrackingHarness.Pi) &&
-      target.endpoint === "local" &&
-      /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(target.sessionId))
-  );
+  if (Object.is(target.harness, TrackingHarness.Codex)) return true;
+  if (!usesNativePullInbox(target.harness) || target.endpoint !== "local") return false;
+  return Object.is(target.harness, TrackingHarness.Pi)
+    ? /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(target.sessionId)
+    : /^[^\s\p{C}]{1,200}$/u.test(target.sessionId);
 }
 
 export interface AgentRef {
