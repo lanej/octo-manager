@@ -28,6 +28,13 @@ export const commands: CommandSpec[] = [
     description: "Inspect effective issue notification selections",
   },
   {
+    path: "issue file",
+    route: "issue-file",
+    capability: "issues",
+    description: "File a reviewed report in a GitHub repository",
+    options: ["--repo <owner/repo>", "--title <title>", "--body-file <path>", "--request-id <id>"],
+  },
+  {
     path: "issue track <url>",
     route: "issue-track",
     capability: "issues",
