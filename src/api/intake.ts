@@ -44,6 +44,7 @@ const inputMethods: Readonly<Record<string, boolean>> = {
   listRepairs: false,
   recordActivity: false,
   listActivity: false,
+  resolveAgentSession: false,
   registerAgent: true,
   subscribePullRequest: true,
   unsubscribePullRequest: true,

@@ -361,6 +361,15 @@ message RegisterAgentResponse {
   AgentReference agent = 1;
 }
 
+// ResolveAgentSessionRequest looks up one already registered harness session. An empty endpoint matches any endpoint.
+message ResolveAgentSessionRequest {
+  AgentTarget target = 1;
+}
+// ResolveAgentSessionResponse returns the registered ID if the session identifies exactly one agent.
+message ResolveAgentSessionResponse {
+  string agent_id = 1;
+}
+
 // PRParticipant identifies an owner or observer without implying session availability.
 message PRParticipant {
   string agent_id = 1;

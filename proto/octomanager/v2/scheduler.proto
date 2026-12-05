@@ -101,6 +101,8 @@ service SchedulerService {
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
   // Registers a session target without granting PR ownership or repair authority.
   rpc RegisterAgent(RegisterAgentRequest) returns (RegisterAgentResponse);
+  // ResolveAgentSession finds a registered harness session without enrolling or changing it.
+  rpc ResolveAgentSession(ResolveAgentSessionRequest) returns (ResolveAgentSessionResponse);
   // Adds an observer to an already enrolled PR without transferring ownership.
   rpc SubscribePullRequest(SubscribePullRequestRequest) returns (SubscribePullRequestResponse);
   // Removes one observer’s subscription and cancels only its applicable deliveries.

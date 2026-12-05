@@ -17,6 +17,7 @@ import { resolve, join } from "node:path";
 import { homedir } from "node:os";
 import type { parseCommand } from "../cli/arguments.js";
 import { schedulerClient } from "../client.js";
+import { sessionTarget } from "../cli/session-identity.js";
 
 export async function notificationsCLI(parsed: ReturnType<typeof parseCommand>): Promise<boolean> {
   const { values, positionals } = parsed,
@@ -38,22 +39,8 @@ export async function notificationsCLI(parsed: ReturnType<typeof parseCommand>):
     client = schedulerClient(directory);
   if (command === "ack" || command === "merge" || command === "read") {
     if (id === undefined || id === "") throw new Error(`${command} requires a message receipt ID`);
-    const environmentAgent = process.env["OCTO_MANAGER_AGENT_ID"]?.trim();
-    const agentId = values["agent-id"] ?? (environmentAgent === "" ? undefined : environmentAgent);
-    const sessionId = values["thread-id"] ?? process.env["CODEX_THREAD_ID"];
-    if (agentId === undefined && (sessionId === undefined || sessionId.trim() === ""))
-      throw new Error("Cannot identify this session; set CODEX_THREAD_ID or pass --agent-id");
-    const request = {
-      ...(agentId === undefined
-        ? {
-            agentTarget: {
-              harness: values.harness ?? "codex",
-              endpoint: values.endpoint ?? process.env["OCTO_MANAGER_ENDPOINT"] ?? "",
-              sessionId: sessionId ?? "",
-            },
-          }
-        : { agentId }),
-    };
+    const agentId = values["agent-id"];
+    const request = agentId === undefined ? { agentTarget: sessionTarget(values) } : { agentId };
     if (command === "read") {
       const response = await client.readNotificationMessage({ id, ...request });
       if (response.message === undefined) throw new Error("Missing message read result");

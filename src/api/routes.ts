@@ -248,6 +248,19 @@ export function schedulerRoutes(application: ApplicationApi, router: ConnectRout
           };
         });
       },
+      resolveAgentSession(r) {
+        return trackingOperation(() => {
+          const target = r.target;
+          if (target === undefined) throw new Error("Missing agent session target");
+          return {
+            agentId: tracking.store.sessionAgent(
+              target.harness,
+              target.sessionId,
+              target.endpoint === "" ? undefined : target.endpoint,
+            ),
+          };
+        });
+      },
       registerAgent(r) {
         return trackingOperation(() => ({
           agent: wireAgent(tracking.registerAgent(owner(r.target))),

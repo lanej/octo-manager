@@ -183,9 +183,15 @@ export function commandTree(
       const json = values.json === true || agent || full;
       values.state = resolve(values.state ?? env["OCTO_MANAGER_STATE"] ?? join(homedir(), ".local/state/octo-manager"));
       const environmentThread = env["CODEX_THREAD_ID"],
-        environmentAgent = env["OCTO_MANAGER_AGENT_ID"];
-      if (values["thread-id"] === undefined && environmentThread !== undefined) values["thread-id"] = environmentThread;
-      if (values["agent-id"] === undefined && environmentAgent !== undefined && environmentAgent.trim() !== "")
+        environmentAgent = env["OCTO_MANAGER_AGENT_ID"]?.trim();
+      if (
+        spec.capability !== "merging" &&
+        spec.capability !== "notifications" &&
+        values["thread-id"] === undefined &&
+        environmentThread !== undefined
+      )
+        values["thread-id"] = environmentThread;
+      if (values["agent-id"] === undefined && environmentAgent !== undefined && environmentAgent !== "")
         values["agent-id"] = environmentAgent;
       values.json = json;
       return execute({
