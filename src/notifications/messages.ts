@@ -57,18 +57,24 @@ export class Messages {
     delete message.untrustedBody;
     const instructions = new Map<string, string[]>();
     const frozenTarget = "mergeTarget" in value.revision ? value.revision.mergeTarget : undefined;
+    const method = message.mergeTarget?.method;
     let readyOffer: NotificationReadyOffer | undefined;
     for (const item of message.items) {
       delete item.untrustedBody;
       if (!item.applicable) continue;
       const row = this.store.tracking.inbox.get(item.id);
       const current = !row ? undefined : this.presentation?.(row);
-      if (frozenTarget && current?.checkedAt !== undefined && isDeepStrictEqual(frozenTarget, current.mergeTarget)) {
+      if (
+        frozenTarget &&
+        method !== undefined &&
+        current?.checkedAt !== undefined &&
+        isDeepStrictEqual(frozenTarget, current.mergeTarget)
+      ) {
         item.summary = "Ready · PR is open and mergeable. Required checks and review gates are satisfied.";
         readyOffer = create(NotificationReadyOfferSchema, {
           prUrl: this.store.tracking.prContext(frozenTarget.prId).url,
           head: frozenTarget.head,
-          method: message.mergeTarget?.method,
+          method,
           checkedAtMs: BigInt(current.checkedAt),
         });
       }

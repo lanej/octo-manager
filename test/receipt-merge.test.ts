@@ -1269,8 +1269,8 @@ test("a readiness-only receipt inspects its underlying action through the one pu
     f.advance();
     const expired = read();
     expect(expired.readyOffer).toBeUndefined();
-    expect(expired.message?.mergeTarget).toBeUndefined();
-    expect(expired.message?.summary).toContain("Stale merge offer");
+    expect(expired.message.mergeTarget).toBeUndefined();
+    expect(expired.message.summary).toContain("Stale merge offer");
     expect(f.reads).toBe(reads);
     expect(f.coordinator.store.merging.entries()).toHaveLength(0);
     expect(f.writes).toBe(0);
