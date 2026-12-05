@@ -1,14 +1,16 @@
 # Receipt merges
 
-A single owner readiness notice provides a linked PR and one command:
+A queued Ready notice links the PR and asks its recipient to read the evidence. For example,
 
 ```markdown
 [PR #38](https://github.com/lanej/octo-manager/pull/38) · Ready
 
-`octo-manager merge 1b70e435`
+`octo-manager read 1b70e435`
 ```
 
-`merge ID` records receipt and queues a one-shot request for that notice’s exact head. `ack ID` records receipt without authorizing a merge. `message ID --full` exposes the linked PR, pinned head and merge method for inspection. Both mutation commands use the registered session identity from the environment, with the same explicit overrides. Queued notices show only `read ID`, which retrieves evidence and records receipt without merging. Observers and messages with multiple owner Ready targets have no merge offer. Other informational updates can share a message with one unambiguous merge target; the explicit merge command acknowledges all frozen members and merges only that target. Other notification kinds do not grant a merge target.
+For a single current Ready item in Codex, `read` shows the PR URL, exact head, verification time, merge method and check results at the top level. Answer a status request from `checks`. If the task authorizes merging, complete any outstanding requirements and run `mergeCommand` for that receipt. In a mixed receipt the checks stay with their item, and a current, unambiguous offer appears in `readyOffer`. See [agent CLI output](cli-output.md) for the field contract.
+
+`merge ID` records receipt and queues a one-shot request for that notice’s exact head. `ack ID` records receipt without authorizing a merge. `message ID --full` exposes the linked PR, pinned head and merge method for inspection. Both mutation commands use the registered session identity from the environment, with the same explicit overrides. Observers and messages with multiple owner Ready targets have no merge offer. Other informational updates can share a message with one unambiguous merge target; the explicit merge command acknowledges all frozen members and merges only that target. Other notification kinds do not grant a merge target.
 
 Local Pi owners retrieve Ready notices through `octo-manager agent inbox --agent-id ID --applicable-only --json`. Each eligible workflow message carries its PR binding and `readyHead`. Use the full notice ID with `octo-manager merge NOTICE --expected-pr URL --expected-head SHA --harness pi --endpoint local --thread-id SESSION` to request the verified head. Receiving or acknowledging that notice leaves merge authorization unset.
 

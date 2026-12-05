@@ -12,15 +12,19 @@ import { shortId } from "../tracking/identifiers.js";
 import type { AgentMessage } from "../tracking/inbox.js";
 import { EntryState } from "../merging/contracts.js";
 
-function quote(value: string): string {
+export function quoteReceiptArgument(value: string): string {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
 }
 
 const defaultDirectory = () => join(homedir(), ".local/state/octo-manager");
 
+export function receiptCommand(verb: "read" | "merge", id: string, directory: string): string {
+  const args = resolve(directory) === defaultDirectory() ? id : `${id} --state ${quoteReceiptArgument(directory)}`;
+  return `octo-manager ${verb} ${args}`;
+}
+
 function readFooter(id: string, directory: string): string {
-  const args = resolve(directory) === defaultDirectory() ? id : `${id} --state ${quote(directory)}`;
-  const command = `octo-manager read ${args}`;
+  const command = receiptCommand("read", id, directory);
   const fence = "`".repeat(1 + Math.max(0, ...[...command.matchAll(/`+/gu)].map((match) => match[0].length)));
   return `${fence}${command}${fence}`;
 }

@@ -7,12 +7,13 @@ import { GitHubRequestCancelledError } from "../github/errors.js";
 import { GitHubRateLimitError } from "../github/reads.js";
 import { TrackingState } from "./retirement.js";
 import { Handoffs } from "../integrations/handoffs.js";
-import { readFailureExcerpt } from "./messages.js";
+import { readFailureEvidence } from "./messages.js";
 import {
   DeliveryState,
   supportedTrackingTarget,
   TrackingHarness,
   unfinished,
+  type Action,
   type AgentRef,
   type AgentTarget,
   type Delivery,
@@ -33,7 +34,11 @@ export interface TrackingOptions {
   // Positive ownership facts apply only to recorded rows in this synchronous selection pass.
   managedQueueBatch?: (agentIds: readonly string[]) => ReadonlySet<string>;
   notificationRecorded?: (recipientAgentId: string) => void;
-  failureExcerpt?: typeof readFailureExcerpt;
+  failureExcerpt?: (
+    action: Action,
+    prUrl: string,
+    signal: AbortSignal,
+  ) => Promise<string | Awaited<ReturnType<typeof readFailureEvidence>>>;
   read?: typeof readObservation;
   connect?: (agent: AgentRef) => AgentConnection;
   intervalMs?: number;
@@ -96,8 +101,8 @@ export class TrackingService {
     store.prepareSafeRecovery();
   }
 
-  get failureExcerpt(): typeof readFailureExcerpt {
-    return this.options.failureExcerpt ?? readFailureExcerpt;
+  get failureExcerpt() {
+    return this.options.failureExcerpt ?? readFailureEvidence;
   }
 
   start(scheduler: WorkScheduler): void {

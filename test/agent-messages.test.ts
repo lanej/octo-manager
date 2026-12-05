@@ -2,8 +2,9 @@ import { failedStepLogs } from "../src/tracking/job-logs.js";
 import { shortId, resolveId } from "../src/tracking/identifiers.js";
 import { test } from "bun:test";
 import assert from "node:assert/strict";
-import { agentMessage, logExcerpt, readFailureExcerpt } from "../src/tracking/messages.js";
+import { agentMessage, logExcerpt, readFailureEvidence, readFailureExcerpt } from "../src/tracking/messages.js";
 import { CheckWatchState } from "../src/tracking/checks.js";
+import { checkOutputExcerpt } from "../src/tracking/excerpts.js";
 import { ActionState, type Action } from "../src/tracking/types.js";
 
 const pr = "https://github.com/owner/repo/pull/13";
@@ -59,6 +60,58 @@ test("failure excerpts use bounded job logs and preserve a run link when diagnos
     await readFailureExcerpt(action, pr, AbortSignal.timeout(1000), () => Promise.reject(new Error("unavailable"))),
     undefined,
   );
+  const headSha = "ad8968bf" + "1".repeat(32);
+  const success = {
+    id: "run:9",
+    key: "ci",
+    name: "CI",
+    headSha,
+    status: "completed",
+    conclusion: "success",
+    at: 0,
+    url: action.evidenceUrl,
+  };
+  const jobs: string[] = [];
+  await readFailureExcerpt(
+    {
+      ...action,
+      blocker: {
+        kind: "check_results",
+        watchId: "watch",
+        headSha,
+        state: CheckWatchState.Completed,
+        checks: [
+          success,
+          { ...success, id: "status:9", conclusion: "error" },
+          {
+            ...success,
+            id: "run:10",
+            conclusion: "failure",
+            url: "https://github.com/other/repo/actions/runs/20/job/30",
+          },
+          {
+            ...success,
+            id: "run:11",
+            conclusion: "failure",
+            url: "https://github.com/owner/repo/actions/runs/20/job/31",
+          },
+          {
+            ...success,
+            id: "run:12",
+            conclusion: "failure",
+            url: "https://github.com/owner/repo/actions/runs/20/job/32",
+          },
+        ],
+      },
+    },
+    pr,
+    AbortSignal.timeout(1000),
+    (_repository, _run, job) => {
+      jobs.push(job);
+      return Promise.resolve(log);
+    },
+  );
+  assert.deepEqual(jobs, ["31"]);
   assert(!agentMessage(action, pr, "delivery").includes(action.evidenceUrl));
   assert.equal(
     await readFailureExcerpt(
@@ -74,6 +127,152 @@ test("failure excerpts use bounded job logs and preserve a run link when diagnos
     ),
     undefined,
   );
+});
+
+test("a check can report one annotated failure when its verified job log is inaccessible", async () => {
+  const signal = new AbortController().signal;
+  const headSha = "ad8968bf" + "1".repeat(32);
+  const jobPath = "repos/owner/repo/actions/jobs/10";
+  const annotationPath = "repos/owner/repo/check-runs/10/annotations?per_page=100";
+  const requests: string[] = [];
+  const note = {
+    annotation_level: "failure",
+    message: "Error: installer failed",
+    path: "scripts/install.ts",
+    start_line: 181,
+  };
+  const result = await readFailureEvidence(action, pr, signal, {
+    read(path, requestSignal) {
+      requests.push(path);
+      assert.equal(requestSignal, signal);
+      return Promise.resolve(
+        path === jobPath
+          ? {
+              id: 10,
+              run_id: 20,
+              head_sha: headSha,
+              name: "macOS",
+              check_run_url: "https://api.github.com/repos/owner/repo/check-runs/10",
+              steps: [],
+            }
+          : [note],
+      );
+    },
+    raw(path, _headers, requestSignal) {
+      requests.push(path);
+      assert.equal(requestSignal, signal);
+      return Promise.reject(new Error("Insufficient job log permission"));
+    },
+  });
+  assert.deepEqual(requests, [jobPath, jobPath + "/logs", annotationPath]);
+  assert.deepEqual(result, {
+    checkId: "run:10",
+    headSha,
+    source: "check_annotation",
+    excerpt: note.message,
+    path: note.path,
+    line: note.start_line,
+  });
+});
+
+test("only a recorded same-head check run can supply annotations without Actions job metadata", async () => {
+  assert.equal(action.blocker.kind, "check_failed");
+  const blocker = action.blocker;
+  const otherHead = "b".repeat(40);
+  const check = {
+    id: blocker.sourceId,
+    headSha: blocker.headSha,
+    key: "macos",
+    name: blocker.checkName,
+    conclusion: "failure",
+    status: "completed",
+    at: 0,
+    url: "https://example.com/untrusted",
+  };
+  const requests: string[] = [];
+  const reads = {
+    read: (path: string) => {
+      requests.push(path);
+      return Promise.resolve([{ annotation_level: "warning", message: "unrelated warning" }]);
+    },
+    raw: () => {
+      throw new Error("An external check must never dispatch a log request");
+    },
+  };
+  for (const recorded of [undefined, { ...check, headSha: otherHead }, check]) {
+    const result = await readFailureEvidence(
+      {
+        ...action,
+        evidenceUrl: check.url,
+        blocker: { ...blocker, ...(recorded === undefined ? {} : { check: recorded }) },
+      },
+      pr,
+      new AbortController().signal,
+      reads,
+    );
+    assert.equal(result, undefined);
+  }
+  assert.deepEqual(requests, ["repos/owner/repo/check-runs/10/annotations?per_page=100"]);
+});
+
+test("specific errors take precedence over Actions exit-code wrappers", async () => {
+  const wrapper = "##[error]Process completed with exit code 1.";
+  const exception = "TypeError: installer result is undefined";
+  const annotation = "SyntaxError: invalid installer JSON";
+  assert.equal(logExcerpt(wrapper + "\n" + exception), exception);
+  assert.equal(logExcerpt(wrapper + "\nFinishing cleanup"), wrapper);
+  assert.equal(checkOutputExcerpt({ text: wrapper, summary: annotation }), annotation);
+  assert.equal(checkOutputExcerpt({ text: wrapper, title: "Missing installer" }), "Missing installer");
+  assert.equal(action.blocker.kind, "check_failed");
+  const blocker = action.blocker;
+  const check = {
+    id: blocker.sourceId,
+    headSha: blocker.headSha,
+    name: blocker.checkName,
+    key: "macos",
+    conclusion: "failure",
+    status: "completed",
+    at: 0,
+    url: action.evidenceUrl,
+  };
+  const stamp = "2026-12-05T12:00:01Z";
+  const metadata = {
+    id: 10,
+    run_id: 20,
+    head_sha: check.headSha,
+    name: check.name,
+    check_run_url: "https://api.github.com/repos/owner/repo/check-runs/10",
+    steps: [{ name: "Install", conclusion: "failure", started_at: stamp, completed_at: stamp }],
+  };
+  async function capture(log: string, message?: string, errorOutput?: string) {
+    let annotations = 0;
+    const result = await readFailureEvidence(
+      { ...action, blocker: { ...blocker, check: errorOutput === undefined ? check : { ...check, errorOutput } } },
+      pr,
+      new AbortController().signal,
+      {
+        read(path) {
+          if (!path.includes("/annotations?")) return Promise.resolve(metadata);
+          annotations++;
+          return Promise.resolve(message === undefined ? [] : [{ annotation_level: "failure", message }]);
+        },
+        raw: () => Promise.resolve({ status: 200, headers: new Map<string, string>(), body: stamp + " " + log }),
+      },
+    );
+    return { source: result?.source, excerpt: result?.excerpt, annotations };
+  }
+  assert.deepEqual(await capture(wrapper, annotation), {
+    source: "check_annotation",
+    excerpt: annotation,
+    annotations: 1,
+  });
+  assert.deepEqual(await capture(wrapper), { source: "job_log", excerpt: wrapper, annotations: 1 });
+  assert.deepEqual(await capture(wrapper, wrapper, "Installer is missing"), {
+    source: undefined,
+    excerpt: undefined,
+    annotations: 1,
+  });
+  assert.deepEqual(await capture(exception, annotation), { source: "job_log", excerpt: exception, annotations: 0 });
 });
 
 test("success completion is a compact readiness signal rather than a failed-run report", () => {

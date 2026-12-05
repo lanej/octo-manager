@@ -7,6 +7,7 @@ import {
   checkReplaces,
   checksFinished,
   successfulCheck,
+  failedCheckConclusion,
 } from "./checks.js";
 import {
   ActionState,
@@ -24,7 +25,6 @@ export interface Finding {
   summary: string;
   evidenceUrl: string;
 }
-const failed = new Set(["failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale", "error"]);
 
 function latest<T>(items: T[], key: (item: T) => string, at: (item: T) => number): T[] {
   const map = new Map<string, T>();
@@ -81,7 +81,7 @@ export function findings(o: PRObservation, url: string): Finding[] {
       evidenceUrl: url,
     });
   for (const c of o.checks.state === "complete" ? currentChecks(o) : [])
-    if (failed.has(c.conclusion))
+    if (failedCheckConclusion(c.conclusion))
       found.push({
         sourceKey: c.id,
         blocker: {
@@ -90,6 +90,7 @@ export function findings(o: PRObservation, url: string): Finding[] {
           checkName: c.name,
           headSha: o.headSha,
           checkKey: c.key,
+          check: c,
         },
         summary: `Failed check: ${c.name}`,
         evidenceUrl: c.url === "" ? url : c.url,

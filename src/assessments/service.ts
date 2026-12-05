@@ -21,10 +21,13 @@ export function boundedInput(
   headSha: string,
   excerpt?: string,
   epoch = 0,
+  source: "job_log" | "check_annotation" = "job_log",
 ): AssessmentInput {
   let evidence = JSON.stringify({
     blocker: action.blocker,
-    ...(excerpt === undefined ? {} : { failedLogExcerpt: excerpt }),
+    ...(excerpt === undefined
+      ? {}
+      : { [source === "check_annotation" ? "failedCheckAnnotation" : "failedLogExcerpt"]: excerpt }),
   });
   const input: AssessmentInput = {
     actionId: action.id,
@@ -137,18 +140,29 @@ export class AssessmentService {
     try {
       const action = this.tracking.store.action(item.input.actionId);
       let input = item.input;
+      let failure = item.failure;
       if (!item.history.some((entry) => entry.state === "running")) {
-        const excerpt = await this.tracking.failureExcerpt(
+        const evidence = await this.tracking.failureExcerpt(
           action,
           item.input.prUrl,
-          AbortSignal.any([this.abort.signal, AbortSignal.timeout(5000)]),
+          // The scheduler spaces the metadata, log and annotation reads by two seconds by default.
+          AbortSignal.any([this.abort.signal, AbortSignal.timeout(15_000)]),
         );
-        input = boundedInput(action, item.input.prUrl, item.input.headSha, excerpt, item.input.epoch);
+        failure = typeof evidence === "object" && evidence.headSha === item.input.headSha ? evidence : undefined;
+        input = boundedInput(
+          action,
+          item.input.prUrl,
+          item.input.headSha,
+          typeof evidence === "string" ? evidence : failure?.excerpt,
+          item.input.epoch,
+          failure?.source,
+        );
       }
       if (this.stopped || !this.current(item)) return;
       this.store.save({
         ...item,
         input,
+        ...(failure === undefined ? {} : { failure }),
         state: "running",
         updatedAt: this.now(),
       });

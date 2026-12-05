@@ -1,3 +1,4 @@
+import { checkOutputExcerpt } from "./excerpts.js";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { CheckObservation, ObservationPart, PRObservation, Blocker } from "./types.js";
@@ -26,18 +27,20 @@ export interface CheckWatch {
   updatedAt: number;
   replacementHeadSha?: string;
 }
-const terminal = new Set([
-  "success",
+const failedConclusions = new Set([
   "failure",
-  "neutral",
-  "skipped",
-  "cancelled",
   "timed_out",
+  "cancelled",
   "action_required",
   "startup_failure",
   "stale",
   "error",
 ]);
+export function failedCheckConclusion(conclusion: string): boolean {
+  return failedConclusions.has(conclusion);
+}
+
+const terminal = new Set(["success", "neutral", "skipped", ...failedConclusions]);
 export const successfulCheck = (check: CheckObservation): boolean =>
   ["success", "neutral", "skipped"].includes(check.conclusion);
 
@@ -159,6 +162,14 @@ function integer(value: unknown): number {
   return value;
 }
 
+export function checkDurationMs(run: Record<string, unknown>): number | undefined {
+  const start = run["started_at"];
+  const end = run["completed_at"];
+  if (run["status"] !== "completed" || typeof start !== "string" || typeof end !== "string") return undefined;
+  const elapsed = Date.parse(end) - Date.parse(start);
+  return Number.isSafeInteger(elapsed) && elapsed >= 0 ? elapsed : undefined;
+}
+
 export function workflowObservation(value: unknown): CheckObservation {
   if (!object(value)) throw new Error("Invalid workflow run");
   const id = integer(value["id"]),
@@ -216,6 +227,8 @@ export function storedCheckEvidence(value: unknown): ObservationPart<CheckObserv
       ...(entry["runNumber"] === undefined ? {} : { runNumber: integer(entry["runNumber"]) }),
       ...(entry["workflowId"] === undefined ? {} : { workflowId: integer(entry["workflowId"]) }),
       ...(entry["event"] === undefined ? {} : { event: string(entry["event"]) }),
+      ...(entry["errorOutput"] === undefined ? {} : { errorOutput: string(entry["errorOutput"]) }),
+      ...(entry["durationMs"] === undefined ? {} : { durationMs: integer(entry["durationMs"]) }),
       name: string(entry["name"]),
       headSha: string(entry["headSha"]),
       status: string(entry["status"]),
@@ -415,14 +428,22 @@ export function checkRunObservation(value: unknown, url: string): CheckObservati
     suite = object(value["check_suite"]) ? value["check_suite"] : undefined;
   const id = integer(value["id"]),
     name = string(value["name"]),
-    at = Date.parse(string(value["started_at"] ?? value["completed_at"] ?? ""));
+    at = Date.parse(string(value["started_at"] ?? value["completed_at"] ?? "")),
+    durationMs = checkDurationMs(value),
+    conclusion = string(value["conclusion"] ?? ""),
+    errorOutput =
+      value["status"] === "completed" && failedCheckConclusion(conclusion) && object(value["output"])
+        ? checkOutputExcerpt(value["output"])
+        : undefined;
   return {
     id: `run:${String(id)}`,
     key: `run:${!app ? "" : String(integer(app["id"]))}:${name}`,
+    ...(durationMs === undefined ? {} : { durationMs }),
+    ...(errorOutput === undefined ? {} : { errorOutput }),
     name,
     headSha: string(value["head_sha"]),
     status: string(value["status"]),
-    conclusion: string(value["conclusion"] ?? ""),
+    conclusion,
     at: Number.isNaN(at) ? 0 : at,
     url: typeof value["html_url"] === "string" ? value["html_url"] : url,
     ...(!suite ? {} : { suiteId: integer(suite["id"]) }),

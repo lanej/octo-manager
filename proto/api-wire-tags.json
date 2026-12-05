@@ -55,6 +55,14 @@
     "workflowRunAttempt": {
       "number": 14,
       "type": "int64"
+    },
+    "durationMs": {
+      "number": 15,
+      "type": "int64"
+    },
+    "errorOutput": {
+      "number": 16,
+      "type": "string"
     }
   },
   "DomainCheckEvidence": {
@@ -143,6 +151,14 @@
     "workflowRunAttempt": {
       "number": 14,
       "type": "int64"
+    },
+    "durationMs": {
+      "number": 15,
+      "type": "int64"
+    },
+    "errorOutput": {
+      "number": 16,
+      "type": "string"
     }
   },
   "DomainCheckEvidenceVariant2State": {
@@ -221,6 +237,14 @@
     "workflowRunAttempt": {
       "number": 14,
       "type": "int64"
+    },
+    "durationMs": {
+      "number": 15,
+      "type": "int64"
+    },
+    "errorOutput": {
+      "number": 16,
+      "type": "string"
     }
   },
   "DomainCheckEvidenceVariant3State": {

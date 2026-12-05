@@ -1,10 +1,14 @@
 import { create, toBinary, toJsonString } from "@bufbuild/protobuf";
 import { isDeepStrictEqual } from "node:util";
-import { ReadNotificationMessageResponseSchema } from "../gen/octomanager/v2/notifications_pb.js";
+import {
+  NotificationReadyOfferSchema,
+  type NotificationReadyOffer,
+  ReadNotificationMessageResponseSchema,
+} from "../gen/octomanager/v2/notifications_pb.js";
 import { evidenceResponseMaxBytes } from "../api/limits.js";
 import type { AgentMessage } from "../tracking/inbox.js";
 import type { MessagePresentation } from "../merging/receipt-types.js";
-import { inspectMessage } from "./inspection.js";
+import { inspectMessage, summarizeItems } from "./inspection.js";
 import type { Store } from "../coordinator/store.js";
 import type { DigestService } from "./service.js";
 
@@ -53,22 +57,41 @@ export class Messages {
     delete message.untrustedBody;
     const instructions = new Map<string, string[]>();
     const frozenTarget = "mergeTarget" in value.revision ? value.revision.mergeTarget : undefined;
-    let currentOffer = false;
+    const method = message.mergeTarget?.method;
+    let readyOffer: NotificationReadyOffer | undefined;
     for (const item of message.items) {
       delete item.untrustedBody;
       if (!item.applicable) continue;
       const row = this.store.tracking.inbox.get(item.id);
+      const action = item.source.case === "action" ? item.source.value.action : undefined;
+      if (action?.blocker.case === "checkFailed" || action?.blocker.case === "checkResults")
+        item.prUrl = this.store.tracking.prContext(action.prId).url;
       const current = !row ? undefined : this.presentation?.(row);
-      if (frozenTarget && isDeepStrictEqual(frozenTarget, current?.mergeTarget)) currentOffer = true;
+      if (
+        frozenTarget &&
+        method !== undefined &&
+        current?.checkedAt !== undefined &&
+        isDeepStrictEqual(frozenTarget, current.mergeTarget)
+      ) {
+        item.summary = "Ready · PR is open and mergeable. Required checks and review gates are satisfied.";
+        readyOffer = create(NotificationReadyOfferSchema, {
+          prUrl: this.store.tracking.prContext(frozenTarget.prId).url,
+          head: frozenTarget.head,
+          method,
+          checkedAtMs: BigInt(current.checkedAt),
+        });
+      }
       const text = current?.instructions;
       if (text !== undefined && text !== "") instructions.set(text, [...(instructions.get(text) ?? []), item.id]);
     }
-    if (frozenTarget && !currentOffer) {
+    if (readyOffer) message.summary = summarizeItems(message.items);
+    else if (frozenTarget) {
       delete message.mergeTarget;
       message.summary = `Stale merge offer · ${message.summary}`;
     }
     const response = create(ReadNotificationMessageResponseSchema, {
       message,
+      readyOffer,
       instructions: [...instructions].map(([text, itemIds]) => ({
         itemIds,
         instructions: text,

@@ -80,6 +80,31 @@ test("production metadata batching brackets all REST collection evidence across 
     ),
   );
 });
+test("legacy commit statuses expose bounded provider descriptions only for failures and errors", async () => {
+  const metadata = new GitHubMetadata(() => Promise.resolve({ data: { pr0: repository }, errors: [] }));
+  const long = "界".repeat(200);
+  const statuses = [
+    { id: 1, state: "failure", description: "\u001b[31mContract mismatch\u001b[0m" },
+    { id: 2, state: "error", description: long },
+    { id: 3, state: "failure", description: null },
+    { id: 4, state: "error", description: " " },
+    { id: 5, state: "pending", description: "Queued" },
+    { id: 6, state: "success", description: "Passed" },
+  ].map((status) => ({ ...status, context: "external-ci" }));
+  const result = await readObservation(
+    url,
+    undefined,
+    (path) => (path.includes("/statuses?") ? Promise.resolve(statuses) : collections(path)),
+    () => 1000,
+    (url, signal) => metadata.read(url, signal),
+  );
+  assert.equal(result.checks.state, "complete");
+  const checks = result.checks.value;
+  assert.equal(checks.length, statuses.length);
+  assert.equal(checks[0]?.errorOutput, "Contract mismatch");
+  assert.equal(checks[1]?.errorOutput, `${"界".repeat(159)}…`);
+  assert(checks.slice(2).every((check) => !("errorOutput" in check)));
+});
 test("changed GraphQL head, target, lifecycle, base branch, and mergeability reject the entire observation", async () => {
   for (const patch of [
     { headRefOid: "new-head" },

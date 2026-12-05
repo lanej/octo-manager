@@ -35,6 +35,8 @@ const check = object({
   status: text,
   conclusion: text,
   at: integer,
+  durationMs: Type.Optional(Type.Integer({ minimum: 0 })),
+  errorOutput: Type.Optional(Type.String({ maxLength: 480 })),
   url: text,
   workflowRunId: Type.Optional(integer),
   workflowRunAttempt: Type.Optional(integer),

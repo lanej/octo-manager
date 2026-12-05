@@ -61,6 +61,8 @@ export interface CheckObservation {
   status: string;
   conclusion: string;
   at: number;
+  durationMs?: number;
+  errorOutput?: string;
   url: string;
 }
 export interface ReviewObservation {
@@ -141,6 +143,7 @@ export type Blocker =
       checkName: string;
       headSha: string;
       checkKey: string;
+      check?: CheckObservation;
     }
   | {
       kind: "changes_requested";

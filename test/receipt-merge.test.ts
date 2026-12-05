@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { feedbackRevision } from "../src/tracking/feedback.js";
 import { ReviewState } from "../src/tracking/states.js";
-import { unwire } from "../src/api/codec.js";
+import { record, unwire } from "../src/api/codec.js";
 import { DomainMergeReceiptResultSchema, DomainMergeReceiptResultState } from "../src/gen/octomanager/v2/domain_pb.js";
 import { linkPRReferences } from "../src/notifications/links.js";
 import { DeliveryState } from "../src/tracking/types.js";
@@ -20,8 +20,11 @@ import { references } from "../src/merging/policy.js";
 import { defaultTrackingConfig } from "../src/tracking/config.js";
 import { agentMessage } from "../src/tracking/messages.js";
 import { renderDigest, messageReceiptId } from "../src/notifications/render.js";
+import { Messages } from "../src/notifications/messages.js";
+import { readOutput } from "../src/notifications/read-output.js";
 
 const url = "https://github.com/owner/repo/pull/38";
+const readySummary = "Ready · PR is open and mergeable. Required checks and review gates are satisfied.";
 const head = "a".repeat(40),
   base = "b".repeat(40);
 const owner = {
@@ -67,7 +70,7 @@ function snapshot(): MergeSnapshot {
   };
 }
 
-async function fixture(initialReview: string | null = null) {
+async function fixture(options: { initialReview?: string; startServer?: boolean } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "octo-receipt-merge-"));
   const config = defaultTrackingConfig();
   config.endpoints["local"] = { delivery: "queue", socket: "/controlled" };
@@ -77,7 +80,7 @@ async function fixture(initialReview: string | null = null) {
     writes = 0,
     uncertain = false,
     readError: string | undefined;
-  current.review = initialReview;
+  current.review = options.initialReview ?? null;
   let slots: QueuedMessage[] = [];
   const queue: QueueConnection = {
     prepare: () => Promise.resolve({ busy: true }),
@@ -110,7 +113,7 @@ async function fixture(initialReview: string | null = null) {
       return Promise.resolve(current.mergeCommit);
     },
   };
-  const options = {
+  const applicationOptions = {
     now: () => now,
     trackingConfig: config,
     trackingOptions: {
@@ -119,7 +122,7 @@ async function fixture(initialReview: string | null = null) {
     mergeOptions: { provider },
     digestOptions: { connect: () => queue },
   };
-  let coordinator = await createApplicationFixture(directory, options);
+  let coordinator = await createApplicationFixture(directory, applicationOptions);
   const pr = coordinator.store.tracking.track(url, owner);
   coordinator.store.tracking.observe(pr.id, current.observation, config);
   const action = coordinator.store.tracking
@@ -146,7 +149,7 @@ async function fixture(initialReview: string | null = null) {
       automatic.mockRestore();
     }
   };
-  await start();
+  if (options.startServer !== false) await start();
   return {
     directory,
     pr,
@@ -188,7 +191,7 @@ async function fixture(initialReview: string | null = null) {
     },
     async reopen() {
       await coordinator.close();
-      coordinator = await createApplicationFixture(directory, options);
+      coordinator = await createApplicationFixture(directory, applicationOptions);
       await start();
     },
     advance() {
@@ -234,19 +237,59 @@ test("Ready offers one read command; hook receipt alone cannot merge; explicit C
     expect(inspected).toMatchObject({
       merge: { pr: url, head, method: "squash" },
     });
-    const child = Bun.spawn(
-      [process.execPath, resolve("src/cli.ts"), "merge", f.id, "--state", f.directory, "--json"],
-      {
-        env: {
-          ...process.env,
-          CODEX_THREAD_ID: owner.sessionId,
-          OCTO_MANAGER_AGENT_ID: "",
-          OCTO_MANAGER_ENDPOINT: "local",
-        },
-        stdout: "pipe",
-        stderr: "pipe",
-      },
+    const cli = resolve("src/cli.ts");
+    const read = Bun.spawn(
+      [
+        process.execPath,
+        cli,
+        "read",
+        f.id,
+        "--state",
+        f.directory,
+        "--agent-id",
+        f.pr.ownerAgentId,
+        "--agent",
+        "--json",
+      ],
+      { stdout: "pipe", stderr: "pipe" },
     );
+    const [readStdout, readError, readCode] = await Promise.all([
+      new Response(read.stdout).text(),
+      new Response(read.stderr).text(),
+      read.exited,
+    ]);
+    expect(readCode, readError).toBe(0);
+    const receipt = record(JSON.parse(readStdout));
+    expect(receipt).toMatchObject({
+      status: "ready",
+      summary: readySummary,
+      prUrl: url,
+      head,
+      method: "squash",
+      checkedAtMs: "1000",
+      receiptId: f.notice.dispatchId,
+      checks: [{ name: "CI", conclusion: "success" }],
+    });
+    expect(receipt).not.toHaveProperty("readyOffer");
+    expect(receipt).not.toHaveProperty("message");
+    expect(f.reads).toBe(before);
+    expect(f.writes).toBe(0);
+    expect(f.coordinator.store.merging.entries()).toHaveLength(0);
+    const mergeCommand = receipt["mergeCommand"];
+    assert(typeof mergeCommand === "string" && mergeCommand.startsWith("octo-manager merge "));
+    expect(mergeCommand).toContain(f.notice.dispatchId);
+    // Run the offered arguments verbatim against the source CLI without an installed executable or ambient identity.
+    const shellCommand = mergeCommand.replace(/^octo-manager /u, 'exec "$0" "$1" ');
+    const child = Bun.spawn(["/bin/sh", "-c", shellCommand, process.execPath, cli], {
+      env: {
+        ...process.env,
+        CODEX_THREAD_ID: "",
+        OCTO_MANAGER_AGENT_ID: "",
+        OCTO_MANAGER_STATE: "",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const [output, error, code] = await Promise.all([
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
@@ -414,7 +457,7 @@ test("manual merge preserves the automatic switch while a paused chain blocks re
   }
 });
 test("approval after check receipt produces one fresh linked Ready notice and old commands cannot rebind the new request", async () => {
-  const f = await fixture("REVIEW_REQUIRED");
+  const f = await fixture({ initialReview: "REVIEW_REQUIRED" });
   try {
     expect(f.notice.body).not.toContain(" · Ready");
     await schedulerClient(f.directory).acknowledgeAgentDigest({
@@ -1077,6 +1120,7 @@ test("delivery receipt and working state cannot authorize feedback; explicit CLI
     expect(
       read.instructions.some((item) => item.instructions.includes(`octo-manager pr ready ${url} --head ${head}`)),
     ).toBe(true);
+    expect(read.readyOffer).toBeUndefined();
     expect(f.coordinator.store.merging.entries()).toHaveLength(0);
     await ownerAssessment(f);
     const assessed = f.coordinator.store.merging.entry(url);
@@ -1139,6 +1183,7 @@ test("edited feedback invalidates owner assessment and its previous Ready receip
     });
     expect(read.message?.summary).toContain("Stale merge offer");
     expect(read.message?.mergeTarget).toBeUndefined();
+    expect(read.readyOffer).toBeUndefined();
     const response = await schedulerClient(f.directory).mergeAgentMessage({
       receiptId: ready.id,
       agentTarget: owner,
@@ -1188,7 +1233,7 @@ test("fresh review evidence blocks a queued receipt before merge and cannot be a
 });
 
 test("a readiness-only receipt inspects its underlying action through the one public handle", async () => {
-  const f = await fixture();
+  const f = await fixture({ startServer: false });
   try {
     const ready = f.coordinator.store.tracking.inbox
       .list(f.pr.ownerAgentId, 0, false, true)
@@ -1202,16 +1247,39 @@ test("a readiness-only receipt inspects its underlying action through the one pu
     );
     const version = f.coordinator.store.digests.version(digest.id, digest.revision);
     expect(version.messageIds).toEqual([ready.id]);
-    const response = await schedulerClient(f.directory).getNotificationMessage({
-      id: version.dispatchId,
-      full: true,
-    });
-    expect(response.message?.items).toHaveLength(1);
-    const item = response.message?.items[0];
+    const messages = new Messages(
+      f.coordinator.store,
+      f.coordinator.digests,
+      f.coordinator.merging.receipts.presentation,
+    );
+    const inspection = messages.get(version.dispatchId, true);
+    expect(inspection.items).toHaveLength(1);
+    const item = inspection.items[0];
     if (item?.source.case !== "action") throw new Error("Missing readiness action");
     expect(item.source.value.action?.id).toBe(ready.notice.subject.id);
     expect(item.source.value.action?.blocker.case).toBe("checkResults");
     expect(f.coordinator.store.tracking.inbox.get(ready.id)?.acknowledgedAt).toBeUndefined();
+    const reads = f.reads;
+    const read = () => messages.read(version.dispatchId, f.pr.ownerAgentId);
+    expect(readOutput(read(), true)).toMatchObject({
+      status: "ready",
+      receiptId: version.dispatchId,
+      itemId: ready.id,
+      acknowledgedAtMs: "1000",
+      checkedAtMs: "1000",
+      summary: readySummary,
+      prUrl: url,
+      head,
+      method: "squash",
+      checks: [{ name: "CI", conclusion: "success" }],
+    });
+    f.advance();
+    const expired = read();
+    expect(expired.readyOffer).toBeUndefined();
+    expect(expired.message.mergeTarget).toBeUndefined();
+    expect(expired.message.summary).toContain("Stale merge offer");
+    expect(f.reads).toBe(reads);
+    expect(f.coordinator.store.merging.entries()).toHaveLength(0);
     expect(f.writes).toBe(0);
   } finally {
     await f.close();
