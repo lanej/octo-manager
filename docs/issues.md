@@ -41,7 +41,7 @@ Implementation, publication, follow-up creation, and merging are separate author
 
 ## Filing a bug
 
-Use the destination repository's template to prepare and review the report. For Studio, print it with `studio skill --topic bug-report`.
+Use the destination repository's template to prepare and review the report. For Studio, print it with `studio bug template`.
 
 ```sh
 octo-manager issue file --repo lanej/studio --title "Describe the symptom" --body-file report.md
