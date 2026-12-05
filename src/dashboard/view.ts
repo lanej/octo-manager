@@ -22,6 +22,7 @@ type Theme = "terminal" | "dark" | "light" | "contrast" | "mono";
 const mono = {
   ascii: true,
   accent: "#ffffff",
+  publisher: "#ffffff",
   muted: "#cccccc",
   border: "#999999",
   surface: "#262626",
@@ -38,6 +39,7 @@ const palettes = {
   dark: { ...terminalPalette, ...darkCanvas },
   light: {
     accent: "#125f57",
+    publisher: "#85445b",
     muted: "#465466",
     border: "#718699",
     surface: "#e4e9ef",
@@ -200,42 +202,9 @@ export function dashboardView(renderer: CliRenderer, controls: Controls, theme: 
     const single = screen === "GitHub";
     const inDiagnostics = diagnostics.some((name) => name === screen);
     const stackedTabs = inDiagnostics && renderer.width < 82;
-    const stackedFooter = !compact && renderer.width < 82 && renderer.height >= 11;
     tabs.height = stackedTabs ? 2 : 1;
-    footer.height = stackedFooter ? 2 : 1;
     const fullDetail =
       current.inspecting && item?.delivery !== undefined && (screen === "Attention" || screen === "Deliveries");
-    const detailedRows = rows.some((row) => row.delivery !== undefined);
-    const availableRows = Math.max(1, renderer.height - (notice === "" ? 5 : 6));
-    const visibleRows = Math.max(1, Math.floor(availableRows / (detailedRows ? 4 : 1)));
-    current.first = Math.max(0, Math.min(current.first, rows.length - visibleRows));
-    if (index >= 0) current.first = Math.min(index, Math.max(current.first, index - visibleRows + 1));
-
-    const indicator = connection === "Live" ? palette.success : palette.warning;
-    const connectionGlyph = dashboardGlyph(
-      connection === "Live" ? "connected" : connection === "Connecting" ? "connecting" : "disconnected",
-      palette.ascii,
-    );
-    header.content = new StyledText([
-      fg(palette.accent)(bold(" OCTO MANAGER ")),
-      plain(` / ${screen}   `),
-      bg(palette.surface)(fg(indicator)(` ${connectionGlyph} ${connection.toUpperCase()} `)),
-    ]);
-    const navigation = primary.some((value) => value === screen) ? primary : diagnostics;
-    tabs.content = new StyledText(
-      navigation.flatMap((name, i) => {
-        const label = ` ${String(i + 1)} ${name} `;
-        return [
-          name === screen ? bg(palette.tab)(bold(label)) : plain(label),
-          plain(stackedTabs && i === 2 ? "\n" : " "),
-        ];
-      }),
-    );
-    status.content = safeText(notice.replaceAll("\n", " "));
-    tabs.visible = !compact;
-    status.visible = !compact && notice !== "";
-    body.visible = !compact;
-    header.visible = renderer.height > 1;
     const keys =
       screen === "Activity"
         ? item?.operationId === undefined
@@ -252,12 +221,63 @@ export function dashboardView(renderer: CliRenderer, controls: Controls, theme: 
       current.inspecting || single
         ? "q Quit   Esc Back   [/] Scroll"
         : "q Quit   d Diagnostics   j/k Move   Enter Inspect";
-    footer.content = compact ? "q Quit" : `${shortcuts}${stackedFooter ? "\n" : "   "}${keys}`;
+    const allHints = compact ? "q Quit" : `${shortcuts}   ${keys}`;
+    const ascii = palette.ascii === true;
+    const stamp = ascii ? "P" : "\u{f0d39}";
+    const identity = ascii ? "Publisher" : `${stamp} Publisher`;
+    const stackedFooter =
+      !compact && renderer.height >= 11 && renderer.width < Bun.stringWidth(`${identity}   ${allHints}`);
+    const availableHints = stackedFooter ? keys : allHints;
+    const hints =
+      renderer.width >= Bun.stringWidth(`${stamp} ${availableHints}`)
+        ? availableHints
+        : availableHints.replaceAll("   ", " ");
+    const hasLabel = renderer.width >= Bun.stringWidth(`${identity}   ${hints}`);
+    footer.height = stackedFooter ? 2 : 1;
+    footer.content = new StyledText([
+      plain(stackedFooter ? `${shortcuts}\n` : ""),
+      fg(palette.publisher)(ascii && hasLabel ? identity : stamp),
+      plain(hasLabel && !ascii ? " Publisher" : ""),
+      plain((hasLabel ? "   " : " ") + hints),
+    ]);
+    const detailedRows = rows.some((row) => row.delivery !== undefined);
+    const availableRows = Math.max(
+      1,
+      renderer.height - 5 - Number(stackedTabs) - Number(stackedFooter) - Number(notice !== ""),
+    );
+    const visibleRows = Math.max(1, Math.floor(availableRows / (detailedRows ? 4 : 1)));
+    current.first = Math.max(0, Math.min(current.first, rows.length - visibleRows));
+    if (index >= 0) current.first = Math.min(index, Math.max(current.first, index - visibleRows + 1));
+
+    const indicator = connection === "Live" ? palette.success : palette.warning;
+    const connectionGlyph = dashboardGlyph(
+      connection === "Live" ? "connected" : connection === "Connecting" ? "connecting" : "disconnected",
+      palette.ascii,
+    );
+    header.content = new StyledText([
+      fg(palette.accent)(bold(" PUBLISHER ")),
+      plain(` / ${screen}   `),
+      bg(palette.surface)(fg(indicator)(` ${connectionGlyph} ${connection.toUpperCase()} `)),
+    ]);
+    const navigation = primary.some((value) => value === screen) ? primary : diagnostics;
+    tabs.content = new StyledText(
+      navigation.flatMap((name, i) => {
+        const label = ` ${String(i + 1)} ${name} `;
+        return [
+          name === screen ? bg(palette.tab)(bold(label)) : plain(label),
+          plain(stackedTabs && i === 2 ? "\n" : " "),
+        ];
+      }),
+    );
+    status.content = safeText(notice.replaceAll("\n", " "));
+    tabs.visible = !compact;
+    status.visible = !compact && notice !== "";
+    header.visible = renderer.height > 1;
     const listWidth = wide && item && !single ? Math.max(32, Math.floor(renderer.width * 0.35)) : renderer.width;
     listPanel.width = listWidth;
     listPanel.title = ` ${screen.toUpperCase()} · ${String(rows.length)} `;
-    listPanel.visible = item === undefined || (!single && !fullDetail && (wide || !current.inspecting));
-    detailPanel.visible = item !== undefined && (single || wide || current.inspecting);
+    listPanel.visible = !compact && (item === undefined || (!single && !fullDetail && (wide || !current.inspecting)));
+    detailPanel.visible = !compact && item !== undefined && (single || wide || current.inspecting);
     const detailWidth = listPanel.visible ? renderer.width - listWidth - 6 : renderer.width - 4;
     const detailTitle = item?.delivery
       ? "DELIVERY DETAIL"

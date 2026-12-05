@@ -2,6 +2,7 @@ import sage from "./sage-terminal-ui.json" with { type: "json" };
 
 export const terminalPalette = {
   accent: sage.roles.accent,
+  publisher: sage.roles["syntax.null"],
   muted: sage.roles["text.muted"],
   border: sage.roles.border,
   surface: sage.roles["surface.raised"],

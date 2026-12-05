@@ -12,6 +12,45 @@ import {
 import { RepairState } from "../src/gen/octomanager/v2/repairs_pb.js";
 import { ActionState, DeliveryState, TrackingState } from "../src/gen/octomanager/v2/tracking_pb.js";
 
+test("Publisher keeps its one-cell rose stamp at the bottom left through navigation and resize", async () => {
+  await using terminal = await createTestRenderer({ width: 104, height: 22 });
+  const view = dashboardView(terminal.renderer, {
+    changed() {
+      view.update([], "Live", "Reconnecting to coordinator");
+    },
+    action() {},
+    quit() {},
+  });
+  await terminal.flush();
+  const footer = () => terminal.captureSpans().lines.at(-1)?.spans;
+  expect(footer()?.[0]?.text).toBe("\u{f0d39}");
+  expect(footer()?.[0]?.width).toBe(1);
+  expect(footer()?.[0]?.fg.toInts()).toEqual([216, 157, 174, 255]);
+  expect(terminal.captureCharFrame().trimEnd().split("\n").at(-1)).toContain(" Publisher   q Quit");
+
+  terminal.mockInput.pressKey("3");
+  terminal.resize(64, 17);
+  await terminal.flush();
+  const stacked = terminal.captureCharFrame().trimEnd().split("\n");
+  expect(stacked.at(-2)).toContain("q Quit");
+  expect(stacked.at(-1)).toBe("\u{f0d39} Publisher   h/l Pages");
+  expect(stacked.some((line) => line.includes("Reconnecting to coordinator"))).toBe(true);
+
+  terminal.resize(18, 5);
+  await terminal.flush();
+  const compact = terminal.captureCharFrame().split("\n");
+  expect(compact[4]?.trimEnd()).toBe("\u{f0d39} q Quit");
+});
+
+test("ASCII dashboard themes retain a readable Publisher identity", async () => {
+  for (const theme of ["mono", "contrast"] as const) {
+    await using terminal = await createTestRenderer({ width: 100, height: 12 });
+    dashboardView(terminal.renderer, { changed() {}, action() {}, quit() {} }, theme);
+    await terminal.flush();
+    expect(terminal.captureCharFrame().trimEnd().split("\n").at(-1)).toStartWith("Publisher   q Quit");
+  }
+});
+
 test("Tracking retains the selected PR and inspection when observations reorder", async () => {
   await using terminal = await createTestRenderer({
     width: 120,
@@ -70,7 +109,7 @@ test("Tracking retains the selected PR and inspection when observations reorder"
   terminal.mockInput.pressEscape();
   await terminal.waitForFrame((frame) => frame.includes(" owner/repo #2"));
   terminal.mockInput.pressEscape();
-  await terminal.waitForFrame((frame) => frame.includes("OCTO MANAGER  / Attention"));
+  await terminal.waitForFrame((frame) => frame.includes("PUBLISHER  / Attention"));
   expect(terminal.captureCharFrame()).toContain("Merge outcome unknown");
 });
 

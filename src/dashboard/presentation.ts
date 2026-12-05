@@ -14,6 +14,7 @@ import { dashboardGlyph, type DashboardGlyph } from "./theme.js";
 export interface Palette {
   ascii?: boolean;
   accent: string;
+  publisher: string;
   muted: string;
   border: string;
   surface: string;

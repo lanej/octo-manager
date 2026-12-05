@@ -18,3 +18,5 @@ Output and Runtime show selected worker runs and their recent events. Use `h/l` 
 A failed observation leaves cached content visible and the connection or refresh error visible. Activity reconciliation uses the selected saved operation ID and reports request acceptance while awaiting evidence. See the [activity guide](activity.md) and [scheduler guide](polling-and-auto-merge.md).
 
 The terminal and dark palettes use a bundled Sage snapshot from Dotfiles’ generated `terminal-ui.json`. Refresh `src/dashboard/sage-terminal-ui.json` from the generated export when updating the palette or shared glyphs. Monochrome uses the export’s ASCII fallbacks.
+
+The Publisher hand stamp occupies one cell at the bottom left in terminals with a Nerd Font. The light theme uses a darker rose. The contrast and monochrome themes use an ASCII label that shortens to `P` when space is tight.
