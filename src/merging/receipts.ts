@@ -137,7 +137,10 @@ export class ReceiptMerges {
           summary: `${action.blocker.kind === "check_results" && action.blocker.checks.every((check) => check.conclusion === "success") ? "Checks passed" : "Checks complete"} · ${publicReason(cached.reason)}`,
           ...(cached.reason === "Review feedback requires owner assessment"
             ? {
-                instructions: `Review and address current feedback or record its accepted disposition, then attest with \`octo-manager pr ready ${pr.url} --head ${pr.observation.headSha}\`.`,
+                instructions:
+                  message.recipientAgentId === pr.ownerAgentId
+                    ? `Review and address current feedback or record its accepted disposition, then attest with \`octo-manager pr ready ${pr.url} --head ${pr.observation.headSha}\`. For a shell without a registered session identity, add \`--agent-id ${pr.ownerAgentId}\`.`
+                    : "The PR owner must assess current feedback and attest readiness for this head.",
               }
             : {}),
         };

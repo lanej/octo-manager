@@ -985,7 +985,7 @@ function reviewFeedback(body = "Please introduce a persistence repository") {
   });
 }
 
-async function ownerAssessment(f: Awaited<ReturnType<typeof fixture>>) {
+async function ownerAssessment(f: Awaited<ReturnType<typeof fixture>>, useEnvironment = false) {
   const child = Bun.spawn(
     [
       process.execPath,
@@ -995,13 +995,19 @@ async function ownerAssessment(f: Awaited<ReturnType<typeof fixture>>) {
       url,
       "--head",
       head,
-      "--agent-id",
-      f.pr.ownerAgentId,
+      ...(useEnvironment ? [] : ["--agent-id", f.pr.ownerAgentId]),
       "--state",
       f.directory,
       "--json",
     ],
-    { stdout: "pipe", stderr: "pipe" },
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        ...process.env,
+        OCTO_MANAGER_AGENT_ID: useEnvironment ? ` ${f.pr.ownerAgentId} ` : "different-agent",
+      },
+    },
   );
   const [code, output, error] = await Promise.all([
     child.exited,
@@ -1010,6 +1016,74 @@ async function ownerAssessment(f: Awaited<ReturnType<typeof fixture>>) {
   ]);
   expect(code, output + error).toBe(0);
 }
+
+test("readiness resolves native Codex and Pi sessions without enrolling or borrowing the owner", async () => {
+  const pi = { harness: "pi", endpoint: "local", sessionId: "9a21b5c6-06bb-4dd4-ac03-ef70ffe7c994" };
+  for (const target of [owner, pi]) {
+    const directory = await mkdtemp(join(tmpdir(), "octo-native-owner-"));
+    const config = defaultTrackingConfig();
+    const state = snapshot();
+    const coordinator = await createApplicationFixture(directory, {
+      trackingConfig: config,
+      trackingOptions: { read: () => Promise.resolve(structuredClone(state.observation)) },
+    });
+    const run = async (env: Record<string, string | undefined>, ...flags: string[]) => {
+      const child = Bun.spawn(
+        [process.execPath, "src/cli.ts", "pr", "ready", url, "--head", head, "--state", directory, "--json", ...flags],
+        {
+          env: {
+            ...process.env,
+            CODEX_THREAD_ID: undefined,
+            PI_SESSION_ID: undefined,
+            OCTO_MANAGER_AGENT_ID: undefined,
+            OCTO_MANAGER_ENDPOINT: undefined,
+            ...env,
+          },
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      const [code, error] = await Promise.all([child.exited, new Response(child.stderr).text()]);
+      return { code, error };
+    };
+    try {
+      const pr = coordinator.store.tracking.track(url, target);
+      coordinator.store.tracking.observe(pr.id, state.observation, config);
+      await coordinator.start();
+      const variable = target.harness === "pi" ? "PI_SESSION_ID" : "CODEX_THREAD_ID";
+      const unknown = await run({ [variable]: "unknown-session" });
+      expect(unknown.code).toBe(1);
+      expect(unknown.error).toContain("not registered");
+      const mixed = await run({ CODEX_THREAD_ID: owner.sessionId, PI_SESSION_ID: pi.sessionId });
+      expect(mixed.code).toBe(1);
+      expect(mixed.error).toContain("Both CODEX_THREAD_ID and PI_SESSION_ID are set");
+      const blank = await run({ [variable]: target.sessionId }, "--thread-id", " ");
+      expect(blank.code).toBe(1);
+      expect(blank.error).toContain("--thread-id requires a nonblank session ID");
+      if (target.harness === "codex") {
+        coordinator.store.tracking.registerAgent({ ...target, endpoint: "alternate" });
+        const ambiguous = await run({ [variable]: target.sessionId });
+        expect(ambiguous.code).toBe(1);
+        expect(ambiguous.error).toContain("ambiguous");
+        const other = await run({ [variable]: target.sessionId, OCTO_MANAGER_ENDPOINT: "alternate" });
+        expect(other.code).toBe(1);
+        expect(other.error).toContain("owner");
+      }
+      expect(coordinator.store.merging.entries()).toHaveLength(0);
+      const before = coordinator.store.tracking.agents();
+      const ready =
+        target.harness === "pi"
+          ? await run({ CODEX_THREAD_ID: owner.sessionId, PI_SESSION_ID: pi.sessionId }, "--harness", "pi")
+          : await run({ [variable]: target.sessionId, OCTO_MANAGER_ENDPOINT: target.endpoint });
+      expect(ready.code, ready.error).toBe(0);
+      expect(coordinator.store.merging.entry(url).ready?.head).toBe(head);
+      expect(coordinator.store.tracking.agents()).toEqual(before);
+    } finally {
+      await coordinator.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+});
 
 async function refreshedReceipt(f: Awaited<ReturnType<typeof fixture>>) {
   await f.coordinator.merging.receipts.refresh();
@@ -1075,10 +1149,14 @@ test("delivery receipt and working state cannot authorize feedback; explicit CLI
       agentId: f.pr.ownerAgentId,
     });
     expect(
-      read.instructions.some((item) => item.instructions.includes(`octo-manager pr ready ${url} --head ${head}`)),
+      read.instructions.some(
+        (item) =>
+          item.instructions.includes(`octo-manager pr ready ${url} --head ${head}`) &&
+          item.instructions.includes(`--agent-id ${f.pr.ownerAgentId}`),
+      ),
     ).toBe(true);
     expect(f.coordinator.store.merging.entries()).toHaveLength(0);
-    await ownerAssessment(f);
+    await ownerAssessment(f, true);
     const assessed = f.coordinator.store.merging.entry(url);
     expect(assessed.autoMerge).toBe(false);
     expect(assessed.ready?.source).toBe(ReviewAssessmentSource.Owner);
@@ -1260,7 +1338,14 @@ test("local Pi pulls a Ready notice and queues only its verified head through th
     const child = Bun.spawn([process.execPath, resolve("src/cli.ts"), ...args, "--state", directory, "--json"], {
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, OCTO_MANAGER_AGENT: "0" },
+      env: {
+        ...process.env,
+        OCTO_MANAGER_AGENT: "0",
+        OCTO_MANAGER_AGENT_ID: undefined,
+        OCTO_MANAGER_ENDPOINT: undefined,
+        CODEX_THREAD_ID: undefined,
+        PI_SESSION_ID: pi.sessionId,
+      },
     });
     const [stdout, code, stderr] = await Promise.all([
       new Response(child.stdout).text(),
@@ -1290,21 +1375,7 @@ test("local Pi pulls a Ready notice and queues only its verified head through th
     await coordinator.digests.flush();
     expect(writes).toBe(0);
     expect(queueConnections).toBe(0);
-    const request = (expected: string) =>
-      cli(
-        "merge",
-        ready.id,
-        "--harness",
-        pi.harness,
-        "--endpoint",
-        pi.endpoint,
-        "--thread-id",
-        pi.sessionId,
-        "--expected-pr",
-        url,
-        "--expected-head",
-        expected,
-      );
+    const request = (expected: string) => cli("merge", ready.id, "--expected-pr", url, "--expected-head", expected);
     expect(await request("e".repeat(40))).toContain("blocked");
     expect(coordinator.store.merging.entries()).toHaveLength(0);
     expect(await request(head)).toContain("queued");

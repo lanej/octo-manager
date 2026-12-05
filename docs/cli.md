@@ -20,6 +20,8 @@
 
 Use `--state DIRECTORY` for another coordinator and `--cwd DIRECTORY` for caller context. Identity comes from explicit options or the existing Octo/Codex environment. Receipt identity must identify a registered session; receipt does not register one. `--json` requests structured output. Agent detection selects concise JSON with complete result pages automatically, and `--full` is reserved for read-only inspection. Agent event streaming requires explicit full inspection. Use the same read-only command with `--full` and the original page/filter arguments to inspect omitted detail. See [agent output](cli-output.md).
 
+For merge commands that require an actor and for `read`, `ack`, and `merge` receipts, Octo looks up the caller's registered session using Codex's `CODEX_THREAD_ID` or Pi's `PI_SESSION_ID`. An explicit `--agent-id` takes precedence, followed by `OCTO_MANAGER_AGENT_ID`. When both native session variables are present, pass `--harness codex` or `--harness pi` where the command supports it, or pass `--agent-id`. Use `--endpoint` or `OCTO_MANAGER_ENDPOINT` to disambiguate a session registered at multiple endpoints. Lookup preserves the command's ownership checks.
+
 ```sh
 octo-manager pr track --url https://github.com/owner/repo/pull/42 --thread-id SESSION
 octo-manager pr list
