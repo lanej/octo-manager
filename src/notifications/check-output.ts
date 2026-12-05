@@ -93,16 +93,13 @@ export function failureRow(check: DomainCheckRecord, assessment: EvidenceAssessm
 export function assessmentAdvice(assessment: EvidenceAssessment | undefined) {
   if (assessment === undefined) return undefined;
   const advice = record(toJson(EvidenceAssessmentSchema, assessment));
-  for (const key of [
-    "untrustedFailureExcerpt",
-    "untrustedFailedStep",
-    "failedCheckId",
-    "failureSource",
-    "untrustedFailurePath",
-    "failureLine",
-    "failureEndLine",
-  ])
-    delete advice[key];
+  delete advice["untrustedFailureExcerpt"];
+  delete advice["untrustedFailedStep"];
+  delete advice["failedCheckId"];
+  delete advice["failureSource"];
+  delete advice["untrustedFailurePath"];
+  delete advice["failureLine"];
+  delete advice["failureEndLine"];
   return advice;
 }
 
