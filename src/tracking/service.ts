@@ -11,7 +11,7 @@ import { readFailureExcerpt } from "./messages.js";
 import {
   DeliveryState,
   supportedTrackingTarget,
-  TrackingHarness,
+  usesNativePullInbox,
   unfinished,
   type AgentRef,
   type AgentTarget,
@@ -422,9 +422,7 @@ export class TrackingService {
   }
 
   private usesPullInbox(agentId: string): boolean {
-    return (
-      Object.is(this.store.agent(agentId).harness, TrackingHarness.Pi) || this.options.managedQueue?.(agentId) === true
-    );
+    return usesNativePullInbox(this.store.agent(agentId).harness) || this.options.managedQueue?.(agentId) === true;
   }
 
   private deliveryNotBefore = new Map<string, { at: number; prId: string }>();
@@ -748,7 +746,7 @@ export class TrackingService {
   private async reconcileReplaced(delivery: Delivery): Promise<void> {
     const message = this.store.inbox.get(delivery.id);
     const agent = this.store.agent(delivery.recipientAgentId);
-    if (Object.is(agent.harness, TrackingHarness.Pi)) return;
+    if (usesNativePullInbox(agent.harness)) return;
     const endpoint = this.config.endpoints[agent.endpoint];
     if (!message || !endpoint) return;
     const connection = this.options.connect?.(agent) ?? new CodexConnection(endpoint.socket, endpoint.delivery);

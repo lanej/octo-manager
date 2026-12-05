@@ -1035,6 +1035,10 @@ test("readiness resolves native Codex and Pi sessions without enrolling or borro
             ...process.env,
             CODEX_THREAD_ID: undefined,
             PI_SESSION_ID: undefined,
+            CLAUDE_CODE_SESSION_ID: undefined,
+            OPENCODE_SESSION_ID: undefined,
+            GEMINI_SESSION_ID: undefined,
+            COPILOT_SESSION_ID: undefined,
             OCTO_MANAGER_AGENT_ID: undefined,
             OCTO_MANAGER_ENDPOINT: undefined,
             ...env,
@@ -1056,7 +1060,7 @@ test("readiness resolves native Codex and Pi sessions without enrolling or borro
       expect(unknown.error).toContain("not registered");
       const mixed = await run({ CODEX_THREAD_ID: owner.sessionId, PI_SESSION_ID: pi.sessionId });
       expect(mixed.code).toBe(1);
-      expect(mixed.error).toContain("Both CODEX_THREAD_ID and PI_SESSION_ID are set");
+      expect(mixed.error).toContain("Multiple agent session variables are set (CODEX_THREAD_ID, PI_SESSION_ID)");
       const blank = await run({ [variable]: target.sessionId }, "--thread-id", " ");
       expect(blank.code).toBe(1);
       expect(blank.error).toContain("--thread-id requires a nonblank session ID");
@@ -1296,120 +1300,143 @@ test("a readiness-only receipt inspects its underlying action through the one pu
   }
 });
 
-test("local Pi pulls a Ready notice and queues only its verified head through the CLI", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "octo-pi-merge-"));
-  const config = defaultTrackingConfig();
-  config.endpoints["local"] = { delivery: "queue", socket: "/controlled" };
-  const pi = {
-    harness: "pi",
-    endpoint: "local",
-    sessionId: "00000000-0000-4000-8000-000000000017",
-  };
-  const state = snapshot();
-  let writes = 0;
-  let queueConnections = 0;
-  const coordinator = await createApplicationFixture(directory, {
-    now: () => 1000,
-    trackingConfig: config,
-    trackingOptions: {
-      read: () => Promise.resolve(structuredClone(state.observation)),
-    },
-    mergeOptions: {
-      provider: {
-        inspect: () => Promise.resolve(structuredClone(state)),
-        merge: (_url, pinned, _method, _signal, beforeSend) => {
-          beforeSend();
-          expect(pinned).toBe(head);
-          writes++;
-          state.observation.lifecycle = "merged";
-          state.mergeCommit = "c".repeat(40);
-          return Promise.resolve(state.mergeCommit);
+test.each([
+  ["pi", "PI_SESSION_ID", "00000000-0000-4000-8000-000000000017"],
+  ["claude", "CLAUDE_CODE_SESSION_ID", "00000000-0000-4000-8000-000000000018"],
+  ["opencode", "OPENCODE_SESSION_ID", "ses_octo_opencode"],
+  ["gemini", "GEMINI_SESSION_ID", "00000000-0000-4000-8000-000000000019"],
+  ["copilot", "COPILOT_SESSION_ID", "00000000-0000-4000-8000-000000000020"],
+  ["cursor", "", "cursor-test-session"],
+])(
+  "local %s pulls a Ready notice and queues only its verified head through the CLI",
+  async (harness, variable, sessionId) => {
+    const directory = await mkdtemp(join(tmpdir(), "octo-pull-inbox-"));
+    const config = defaultTrackingConfig();
+    config.endpoints["local"] = { delivery: "queue", socket: "/controlled" };
+    const state = snapshot();
+    let writes = 0;
+    let queueConnections = 0;
+    const unexpectedConnect = () => {
+      queueConnections++;
+      throw new Error("Unexpected Codex connection");
+    };
+    const coordinator = await createApplicationFixture(directory, {
+      now: () => 1000,
+      trackingConfig: config,
+      trackingOptions: {
+        read: () => Promise.resolve(structuredClone(state.observation)),
+        connect: unexpectedConnect,
+      },
+      mergeOptions: {
+        provider: {
+          inspect: () => Promise.resolve(structuredClone(state)),
+          merge: (_url, pinned, _method, _signal, beforeSend) => {
+            beforeSend();
+            expect(pinned).toBe(head);
+            writes++;
+            state.observation.lifecycle = "merged";
+            state.mergeCommit = "c".repeat(40);
+            return Promise.resolve(state.mergeCommit);
+          },
         },
       },
-    },
-    digestOptions: {
-      connect: () => {
-        queueConnections++;
-        throw new Error("Unexpected queue connection");
-      },
-    },
-  });
-  const cli = async (...args: string[]) => {
-    const child = Bun.spawn([process.execPath, resolve("src/cli.ts"), ...args, "--state", directory, "--json"], {
-      stdout: "pipe",
-      stderr: "pipe",
-      env: {
-        ...process.env,
-        OCTO_MANAGER_AGENT: "0",
-        OCTO_MANAGER_AGENT_ID: undefined,
-        OCTO_MANAGER_ENDPOINT: undefined,
-        CODEX_THREAD_ID: undefined,
-        PI_SESSION_ID: pi.sessionId,
+      digestOptions: {
+        connect: unexpectedConnect,
       },
     });
-    const [stdout, code, stderr] = await Promise.all([
-      new Response(child.stdout).text(),
-      child.exited,
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, stderr).toBe(0);
-    return stdout;
-  };
-  try {
-    const registered = coordinator.store.tracking.track(url, pi);
-    coordinator.store.tracking.observe(registered.id, state.observation, config);
-    await coordinator.merging.tick();
-    await coordinator.start();
-    const client = schedulerClient(directory);
-    const notices = await client.listAgentMessages({
-      agentId: registered.ownerAgentId,
-      applicableOnly: true,
-    });
-    const ready = notices.messages.find((message) => message.readyHead === head);
-    assert(ready !== undefined);
-    expect(ready.workflowPrId).toBe(registered.id);
-    const inbox = await cli("agent", "inbox", "--agent-id", registered.ownerAgentId, "--applicable-only");
-    expect(inbox).toContain(ready.id);
-    expect(inbox).toContain(head);
-    await cli("acknowledge-message", ready.id, "--agent-id", registered.ownerAgentId);
-    await coordinator.digests.flush();
-    expect(writes).toBe(0);
-    expect(queueConnections).toBe(0);
-    const request = (expected: string) => cli("merge", ready.id, "--expected-pr", url, "--expected-head", expected);
-    expect(await request("e".repeat(40))).toContain("blocked");
-    expect(coordinator.store.merging.entries()).toHaveLength(0);
-    expect(await request(head)).toContain("queued");
-    const mergeDeadline = Date.now() + 1000;
-    while (writes === 0 && Date.now() < mergeDeadline) await Bun.sleep(5);
-    expect(writes).toBe(1);
-    const merged: unknown = JSON.parse(await request(head));
-    assert(
-      typeof merged === "object" &&
-        merged !== null &&
-        "state" in merged &&
-        "chain" in merged &&
-        typeof merged.chain === "string",
-    );
-    expect(merged.state).toBe("merged");
-    const archiveEvidence: unknown = JSON.parse(await cli("chain", "show", merged.chain));
-    assert(
-      typeof archiveEvidence === "object" &&
-        archiveEvidence !== null &&
-        "entries" in archiveEvidence &&
-        Array.isArray(archiveEvidence.entries),
-    );
-    expect(archiveEvidence.entries[0]).toMatchObject({
-      prId: registered.id,
-      receiptId: `pi-inbox:${ready.id}:${head}`,
-      ready: { head },
-      mergeCommit: "c".repeat(40),
-    });
-    expect(writes).toBe(1);
-  } finally {
-    await coordinator.close();
-    await rm(directory, { recursive: true, force: true });
-  }
-});
+    const cli = async (...args: string[]) => {
+      const identityFlags =
+        variable === "" && args[0] !== "chain" ? ["--harness", harness, "--thread-id", sessionId] : [];
+      const child = Bun.spawn(
+        [process.execPath, resolve("src/cli.ts"), ...args, ...identityFlags, "--state", directory, "--json"],
+        {
+          stdout: "pipe",
+          stderr: "pipe",
+          env: {
+            ...process.env,
+            OCTO_MANAGER_AGENT: "0",
+            OCTO_MANAGER_AGENT_ID: undefined,
+            OCTO_MANAGER_ENDPOINT: args[0] === "pr" && args[1] === "track" ? "inherited-other-endpoint" : undefined,
+            CODEX_THREAD_ID: undefined,
+            PI_SESSION_ID: undefined,
+            CLAUDE_CODE_SESSION_ID: undefined,
+            OPENCODE_SESSION_ID: undefined,
+            GEMINI_SESSION_ID: undefined,
+            COPILOT_SESSION_ID: undefined,
+            ...(variable === "" ? {} : { [variable]: sessionId }),
+          },
+        },
+      );
+      const [stdout, code, stderr] = await Promise.all([
+        new Response(child.stdout).text(),
+        child.exited,
+        new Response(child.stderr).text(),
+      ]);
+      expect(code, stderr).toBe(0);
+      return stdout;
+    };
+    try {
+      await coordinator.start();
+      await cli("pr", "track", "--url", url);
+      const registered = coordinator.store.tracking.pr(url);
+      expect(coordinator.store.tracking.agent(registered.ownerAgentId)).toMatchObject({
+        harness,
+        sessionId,
+        endpoint: "local",
+      });
+      coordinator.store.tracking.observe(registered.id, state.observation, config);
+      await coordinator.merging.tick();
+      const client = schedulerClient(directory);
+      const notices = await client.listAgentMessages({
+        agentId: registered.ownerAgentId,
+        applicableOnly: true,
+      });
+      const ready = notices.messages.find((message) => message.readyHead === head);
+      assert(ready !== undefined);
+      expect(ready.workflowPrId).toBe(registered.id);
+      const inbox = await cli("agent", "inbox", "--applicable-only");
+      expect(inbox).toContain(ready.id);
+      expect(inbox).toContain(head);
+      await cli("read", ready.id);
+      await coordinator.digests.flush();
+      expect(writes).toBe(0);
+      expect(queueConnections).toBe(0);
+      const request = (expected: string) => cli("merge", ready.id, "--expected-pr", url, "--expected-head", expected);
+      expect(await request("e".repeat(40))).toContain("blocked");
+      expect(coordinator.store.merging.entries()).toHaveLength(0);
+      expect(await request(head)).toContain("queued");
+      const mergeDeadline = Date.now() + 1000;
+      while (writes === 0 && Date.now() < mergeDeadline) await Bun.sleep(5);
+      expect(writes).toBe(1);
+      const merged: unknown = JSON.parse(await request(head));
+      assert(
+        typeof merged === "object" &&
+          merged !== null &&
+          "state" in merged &&
+          "chain" in merged &&
+          typeof merged.chain === "string",
+      );
+      expect(merged.state).toBe("merged");
+      const archiveEvidence: unknown = JSON.parse(await cli("chain", "show", merged.chain));
+      assert(
+        typeof archiveEvidence === "object" &&
+          archiveEvidence !== null &&
+          "entries" in archiveEvidence &&
+          Array.isArray(archiveEvidence.entries),
+      );
+      expect(archiveEvidence.entries[0]).toMatchObject({
+        prId: registered.id,
+        receiptId: `${harness}-inbox:${ready.id}:${head}`,
+        ready: { head },
+        mergeCommit: "c".repeat(40),
+      });
+      expect(writes).toBe(1);
+    } finally {
+      await coordinator.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 test("readiness candidates retain an offer until retirement even after its last check action finishes", async () => {
   const f = await fixture();

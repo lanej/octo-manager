@@ -40,6 +40,10 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
         ...process.env,
         OCTO_MANAGER_AGENT_ID: " ",
         PI_SESSION_ID: undefined,
+        CLAUDE_CODE_SESSION_ID: undefined,
+        OPENCODE_SESSION_ID: undefined,
+        GEMINI_SESSION_ID: undefined,
+        COPILOT_SESSION_ID: undefined,
         CODEX_THREAD_ID: agent ? threadId : "",
         OCTO_MANAGER_AGENT: agent ? "" : "0",
       },
@@ -66,10 +70,7 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
     expect(missingOwner.code).toBe(1);
     expect(missingOwner.output).toBe("");
     const diagnostic: unknown = JSON.parse(missingOwner.error);
-    expect(diagnostic).toHaveProperty(
-      "error.message",
-      "Run from a registered Codex or Pi session (CODEX_THREAD_ID or PI_SESSION_ID), set OCTO_MANAGER_AGENT_ID, or pass --agent-id.",
-    );
+    expect(diagnostic).toHaveProperty("error.message", expect.stringContaining("No agent session ID found."));
     const client = schedulerClient(directory);
     await client.refreshTrackedPullRequest({ id: value.pr.id });
     const compact = await run(["pr", "show", value.pr.id], true);

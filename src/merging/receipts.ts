@@ -2,7 +2,13 @@ import { shortId } from "../tracking/identifiers.js";
 import { CheckWatchState } from "../tracking/checks.js";
 import type { AgentMessage } from "../tracking/inbox.js";
 import type { TrackingService } from "../tracking/service.js";
-import { ActionState, TrackingHarness, type Action, type PRObservation, type TrackedPR } from "../tracking/types.js";
+import {
+  ActionState,
+  usesNativePullInbox,
+  type Action,
+  type PRObservation,
+  type TrackedPR,
+} from "../tracking/types.js";
 import { checkGate, feedbackKey, fingerprint, graphKey, reviewGate } from "./policy.js";
 import { currentMergeChecks } from "./checks.js";
 import { ChainState, EntryState, terminal, type MergeEntry } from "./contracts.js";
@@ -176,8 +182,7 @@ export class ReceiptMerges {
         .filter((participant) => {
           const agent = this.tracking.store.agent(participant.agentId);
           return (
-            Object.is(agent.harness, TrackingHarness.Pi) ||
-            this.tracking.config.endpoints[agent.endpoint]?.delivery === "queue"
+            usesNativePullInbox(agent.harness) || this.tracking.config.endpoints[agent.endpoint]?.delivery === "queue"
           );
         })
         .map((participant) => participant.agentId)
@@ -331,7 +336,7 @@ export class ReceiptMerges {
     if (
       message.workflowPRId === undefined ||
       this.store.readinessAction(message.id) === undefined ||
-      !Object.is(this.tracking.store.agent(message.recipientAgentId).harness, TrackingHarness.Pi)
+      !usesNativePullInbox(this.tracking.store.agent(message.recipientAgentId).harness)
     )
       return undefined;
     return this.presentation(message).mergeTarget?.head;
@@ -342,16 +347,16 @@ export class ReceiptMerges {
     const pr = this.tracking.store.pr(url);
     const message = this.tracking.store.inbox.get(id);
     if (
-      !Object.is(agent.harness, TrackingHarness.Pi) ||
+      !usesNativePullInbox(agent.harness) ||
       pr.ownerAgentId !== agentId ||
       message?.recipientAgentId !== agentId ||
       message.workflowPRId !== pr.id ||
       this.store.readinessAction(message.id) === undefined ||
       !/^[a-f0-9]{40}([a-f0-9]{24})?$/u.test(head)
     )
-      throw new Error("Invalid Pi merge receipt or ownership");
+      throw new Error("Invalid inbox merge receipt or ownership");
 
-    const dispatchId = `pi-inbox:${message.id}:${head}`;
+    const dispatchId = `${agent.harness}-inbox:${message.id}:${head}`;
     const previous = this.store.receiptRequest(dispatchId);
     if (previous) {
       if (!previous.current)
@@ -367,7 +372,7 @@ export class ReceiptMerges {
       return {
         state: "blocked",
         pr: url,
-        reason: "This Pi notice does not authorize the expected head",
+        reason: "This inbox notice does not authorize the expected head",
       };
     this.tracking.store.acknowledgeMessageInside(message.id, agentId);
     return this.request(target, dispatchId, agentId);

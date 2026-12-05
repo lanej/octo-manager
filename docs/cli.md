@@ -18,9 +18,23 @@
 
 `ack ID`, `merge ID`, and `message ID` remain short commands for agent notifications. Receipt and merge authority remain separate: receiving a command never executes it. Stored digest receipt commands and installed hook entrypoints have narrow compatibility forms; new commands and documentation use capability groups.
 
-Use `--state DIRECTORY` for another coordinator and `--cwd DIRECTORY` for caller context. Identity comes from explicit options or the existing Octo/Codex environment. Receipt identity must identify a registered session; receipt does not register one. `--json` requests structured output. Agent detection selects concise JSON with complete result pages automatically, and `--full` is reserved for read-only inspection. Agent event streaming requires explicit full inspection. Use the same read-only command with `--full` and the original page/filter arguments to inspect omitted detail. See [agent output](cli-output.md).
+Use `--state DIRECTORY` for another coordinator and `--cwd DIRECTORY` for caller context. Identity comes from explicit options or the Octo or agent session environment. Receipt identity must identify a registered session; receipt does not register one. `--json` requests structured output. Agent detection selects concise JSON with complete result pages automatically, and `--full` is reserved for read-only inspection. Agent event streaming requires explicit full inspection. Use the same read-only command with `--full` and the original page/filter arguments to inspect omitted detail. See [agent output](cli-output.md).
 
-For merge commands that require an actor and for `read`, `ack`, and `merge` receipts, Octo looks up the caller's registered session using Codex's `CODEX_THREAD_ID` or Pi's `PI_SESSION_ID`. An explicit `--agent-id` takes precedence, followed by `OCTO_MANAGER_AGENT_ID`. When both native session variables are present, pass `--harness codex` or `--harness pi` where the command supports it, or pass `--agent-id`. Use `--endpoint` or `OCTO_MANAGER_ENDPOINT` to disambiguate a session registered at multiple endpoints. Lookup preserves the command's ownership checks.
+Octo can infer the caller for `pr track`, `agent register`, `agent inbox`, merge commands that require an actor, and the `read`, `ack`, and `merge` receipt commands.
+
+| Agent | `--harness` | Session source |
+| --- | --- | --- |
+| Codex | `codex` | `CODEX_THREAD_ID` |
+| Pi | `pi` | `PI_SESSION_ID` |
+| Claude Code | `claude` | [`CLAUDE_CODE_SESSION_ID`](https://code.claude.com/docs/en/env-vars) in tool shells and hooks |
+| OpenCode | `opencode` | [`OPENCODE_SESSION_ID`](https://github.com/anomalyco/opencode/pull/51975) in tool shells that expose it |
+| Gemini CLI | `gemini` | [`GEMINI_SESSION_ID`](https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/index.md) in hooks |
+| GitHub Copilot CLI | `copilot` | `COPILOT_SESSION_ID` when available, or [the hook's `sessionId`](https://docs.github.com/en/copilot/reference/hooks-reference) passed through `--thread-id` |
+| Cursor | `cursor` | [The hook's `session_id`](https://prod.cursor.com/docs/release-notes) passed through `--thread-id` |
+
+Without a session variable, pass `--harness NAME --thread-id ID`. When multiple variables are present, use `--harness NAME` to select one. For existing-agent commands, `--agent-id` takes precedence, followed by `OCTO_MANAGER_AGENT_ID`. Use `--endpoint` or `OCTO_MANAGER_ENDPOINT` to disambiguate multiple registrations. Lookup preserves ownership and recipient checks.
+
+Agents other than Codex register with the local endpoint and pull updates with `octo-manager agent inbox --applicable-only`. Use `octo-manager pr track --url URL` for explicit enrollment after publication.
 
 ```sh
 octo-manager pr track --url https://github.com/owner/repo/pull/42 --thread-id SESSION

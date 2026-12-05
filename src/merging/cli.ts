@@ -7,7 +7,7 @@ import { schedulerClient } from "../client.js";
 import { printResult } from "../cli/output.js";
 import type { parseCommand } from "../cli/arguments.js";
 import { Check } from "typebox/value";
-import { missingIdentity, sessionTarget } from "../cli/session-identity.js";
+import { sessionTarget } from "../cli/session-identity.js";
 import { checked, CommandSchema, ExpectedCheckNamesSchema, QueueInputSchema, type MergeCommand } from "./contracts.js";
 
 export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promise<boolean> {
@@ -104,7 +104,7 @@ export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promi
   );
   const client = schedulerClient(directory);
   if ("actorId" in input && input.actorId.trim() === "") {
-    if (values["agent-id"] !== undefined) throw new Error(missingIdentity);
+    if (values["agent-id"] !== undefined) throw new Error("--agent-id requires a nonblank Octo agent ID.");
     const target = sessionTarget(values);
     input.actorId = (await client.resolveAgentSession({ target })).agentId;
   }
