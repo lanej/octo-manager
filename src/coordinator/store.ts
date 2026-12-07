@@ -27,6 +27,7 @@ import { storedEvent } from "./events.js";
 import { migrateEvidence } from "./schema.js";
 import { ActivityStore } from "../activity/store.js";
 import { TrackingStore } from "../tracking/store.js";
+import type { RepositoryRename } from "../tracking/repository-renames.js";
 import { DatabaseSync } from "node:sqlite";
 import { chmodSync, mkdirSync, lstatSync } from "node:fs";
 import { join } from "node:path";
@@ -83,6 +84,15 @@ export interface InputScope {
 }
 
 export class Store {
+  static migrateTrackedRepository(directory: string, rename: RepositoryRename): number {
+    const store = new Store(directory, undefined, undefined, undefined, "repository-migration");
+    try {
+      return store.tracking.migrateRepository(rename);
+    } finally {
+      store.close();
+    }
+  }
+
   private db: DatabaseSync;
   readonly tracking: TrackingStore;
   readonly notificationRepository: NotificationRepository;
@@ -109,6 +119,7 @@ export class Store {
     private now: () => number = Date.now,
     private wakeDigests?: (scope?: InputScope) => void,
     private wakeJobs?: () => void,
+    mode: "coordinator" | "repository-migration" = "coordinator",
   ) {
     privateDirectory(directory);
     this.ownership = new DatabaseSync(join(directory, "coordinator-lock.sqlite"));
@@ -240,7 +251,7 @@ export class Store {
         },
         this.notificationRepository,
       );
-      this.tracking.reconcileCachedRetirement();
+      if (mode === "coordinator") this.tracking.reconcileCachedRetirement();
       this.db.prepare("INSERT OR IGNORE INTO settings VALUES ('instance_id',?)").run(randomUUID());
       for (const name of ["coordinator-lock.sqlite", "jobs.sqlite"]) chmodSync(join(directory, name), 0o600);
     } catch (error) {
