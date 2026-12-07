@@ -100,6 +100,35 @@ test("startup backfills a cached merge with no historical workflow receipt", asy
   }
 });
 
+test("startup backfills a cached merge with the canonical URL after an offline rename", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "publisher-renamed-merge-"));
+  let store = new Store(directory);
+  try {
+    const pr = store.tracking.track(url, owner);
+    store.tracking.observe(pr.id, observedMerge, defaultTrackingConfig());
+    const prior = completed(store, pr.ownerAgentId);
+    store.close();
+    const db = new DatabaseSync(join(directory, "jobs.sqlite"));
+    try {
+      db.prepare("DELETE FROM merge_notices WHERE id=?").run(prior.id);
+    } finally {
+      db.close();
+    }
+    expect(
+      Store.migrateTrackedRepository(directory, { from: "owner/repo", to: "owner/publisher", repositoryId: 1 }),
+    ).toBe(1);
+    store = new Store(directory);
+    expect(completed(store, pr.ownerAgentId).notice).toMatchObject({
+      prUrl: "https://github.com/owner/publisher/pull/1",
+      head,
+      role: "owner",
+    });
+  } finally {
+    store.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("external merge recovery explains owner and subscriber routing without changing recipients", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-merge-notice-"));
   let store = new Store(directory);
