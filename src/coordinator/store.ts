@@ -171,6 +171,9 @@ export class Store {
         },
         this.notificationRepository,
         this.assessments,
+        (pr) => {
+          this.merging.noticeObservedMerge(pr);
+        },
       );
       this.activity = new ActivityStore(this.db, this.now, () => {
         this.notifyEvents();

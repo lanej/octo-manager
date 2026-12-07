@@ -392,6 +392,7 @@ export class NotificationRepository {
       const id = row?.["subject_id"];
       if (typeof id === "string") {
         if (row?.["subject_kind"] === "reference") return { kind: "reference", id };
+        if (id.startsWith("pr-merged:")) return { kind: "unavailable" };
         if (row?.["subject_kind"] === "entry")
           return id.startsWith("ready:") ? { kind: "action", id: id.slice(6) } : { kind: "merge", id };
       }

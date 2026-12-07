@@ -182,6 +182,8 @@ bin/octo-manager agent inbox --agent-id AGENT_ID --include-acknowledged --json
 
 The dashboard presents transport status and recipient receipt separately; Activity records receipt separately from action progress. Automatic recovery stops after receipt or when the message becomes inapplicable. Queue/history lookup failures are retained visibly rather than represented as failed sends. Replay is at least once, with stable IDs for recipient duplicate detection, and does not guarantee exactly-once execution or unattended wakeup. Agents can pull their unread inbox even when the transport is unavailable; automatic session-start inbox enrollment remains a separate integration.
 
+When GitHub reports a tracked PR as merged and there is no live or merged queue entry, the owner and subscribers receive a merge confirmation in their durable inbox. The confirmation records the observed PR head. Repeated refreshes and restarts reuse the outcome, including its receipts. Startup also recovers confirmations for previously observed merges without a queue outcome, including archived PRs with tracking enabled.
+
 SQLite version 7 adds `delivery_messages`, preserving all existing identities and histories. Payload/destination/receipt constraints prevent rewriting stored evidence. Older accepted or uncertain deliveries have unknown original payloads and no synthesized inbox entry; their legacy status remains visible. A pending legacy delivery gets frozen text when it is first attempted under this version.
 
 
