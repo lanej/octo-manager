@@ -19,6 +19,7 @@ import type { MessagePresentation, ReceiptTarget } from "./receipt-types.js";
 // Observation time alone does not invalidate the decision. Evidence and authority do.
 export function receiptContext(store: MergeStore, pr: TrackedPR): string {
   const o = pr.observation;
+  const renamedURL = store.tracking.renamedPRURL(pr.url);
   return fingerprint([
     pr.trackingEpoch,
     pr.ownerAgentId,
@@ -31,6 +32,7 @@ export function receiptContext(store: MergeStore, pr: TrackedPR): string {
     o?.reviews,
     !o ? undefined : feedbackKey(o),
     graphKey(store.dependencies(), pr.id),
+    ...(renamedURL === undefined ? [] : [renamedURL]),
   ]);
 }
 

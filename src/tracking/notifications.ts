@@ -10,6 +10,7 @@ import {
   type NotificationPage,
 } from "./notification-reader.js";
 import type { TrackingService } from "./service.js";
+import { trackedPRURL } from "./repository-renames.js";
 
 const CursorSchema = Type.Object(
   {
@@ -111,7 +112,7 @@ export class NotificationStore {
         if (update.prUrl === undefined) continue;
         const pr = this.db
           .prepare("SELECT id FROM tracked_prs WHERE url=? AND enabled=1 AND tracking_state='archived'")
-          .get(update.prUrl);
+          .get(trackedPRURL(this.db, update.prUrl));
         if (
           pr &&
           Number(

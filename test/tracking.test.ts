@@ -9,6 +9,7 @@ import { Store } from "../src/coordinator/store.js";
 import { DatabaseSync } from "node:sqlite";
 import { ActionState, DeliveryState, type ObservationInput } from "../src/tracking/types.js";
 import { defaultTrackingConfig } from "../src/tracking/config.js";
+import { verifyRepositoryRename } from "../src/tracking/repository-renames.js";
 
 const target = { harness: "codex", endpoint: "local", sessionId: "thread-one" };
 const url = "https://github.com/owner/repo/pull/1";
@@ -21,6 +22,105 @@ const observation = (patch: Partial<ObservationInput> = {}): ObservationInput =>
   checks: { state: "complete", value: [] },
   reviews: { state: "complete", value: [] },
   ...patch,
+});
+
+test("a verified repository rename moves the tracked URL while preserving ownership and history", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "publisher-repository-rename-"));
+  const renamed = "https://github.com/owner/publisher/pull/1";
+  const observedPaths: string[] = [];
+  const rename = await verifyRepositoryRename("owner/repo", "owner/publisher", 42, ({ path }) => {
+    observedPaths.push(path);
+    return Promise.resolve({ status: 200, headers: new Map(), body: '{"id":42,"full_name":"owner/publisher"}' });
+  });
+  let store = new Store(dir);
+  try {
+    const original = store.tracking.track(url, target);
+    store.tracking.track("https://github.com/owner/repo/pull/2", target);
+    store.tracking.observe(original.id, observation(), defaultTrackingConfig());
+    const originalAction = store.tracking.actions(original.id)[0];
+    assert(originalAction);
+    const description = { description: "Depends on #2" };
+    store.merging.scan({ ...original, observation: description });
+    const reference = store.merging.refs(original.id)[0];
+    assert(reference);
+    const dismissed = store.merging.decide(reference.id, original.ownerAgentId, "dismissed");
+    assert.equal(store.tracking.migrateRepository(rename), 2);
+    store.close();
+    store = new Store(dir);
+    assert.deepEqual(observedPaths, ["/repos/owner/publisher", "/repos/owner/repo"]);
+    assert.equal(store.tracking.pr(url).url, renamed);
+    assert.equal(store.tracking.pr(renamed).id, original.id);
+    assert.equal(store.tracking.pr(renamed).ownerAgentId, original.ownerAgentId);
+    assert.equal(store.tracking.pr(renamed).observation?.headSha, "head1");
+    assert.deepEqual(store.tracking.action(originalAction.id), originalAction);
+    store.merging.scan({ ...store.tracking.prContext(renamed), observation: description });
+    assert.deepEqual(store.merging.refs(original.id), [dismissed]);
+    const upstream = "https://github.com/owner/publisher/pull/2";
+    const dependency = store.merging.confirm(renamed, upstream, original.ownerAgentId, "Required", reference.id);
+    assert.equal(dependency.prerequisiteId, store.tracking.pr(upstream).id);
+    assert.equal(dependency.referenceId, reference.id);
+    assert.throws(() => store.tracking.track(renamed, { ...target, sessionId: "other-owner" }), /another owner/);
+    assert.throws(() => store.tracking.track(url, target), /Enroll with the current URL/);
+    assert.throws(
+      () => store.tracking.track("https://github.com/owner/repo/pull/3", target),
+      /Enroll with the current URL/,
+    );
+    assert.throws(() => store.tracking.pr("https://github.com/owner/repo/pull/3"), /Tracked PR not found/);
+    assert.equal(store.tracking.migrateRepository(rename), 0);
+  } finally {
+    store.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("repository migration rejects a different GitHub identity and rolls back an enrollment collision", async () => {
+  await assert.rejects(
+    verifyRepositoryRename("owner/repo", "owner/publisher", 42, () =>
+      Promise.resolve({ status: 200, headers: new Map(), body: '{"id":43,"full_name":"owner/publisher"}' }),
+    ),
+    /did not confirm/,
+  );
+  const dir = await mkdtemp(join(tmpdir(), "publisher-repository-collision-"));
+  const store = new Store(dir);
+  try {
+    const original = store.tracking.track(url, target);
+    const renamed = store.tracking.track("https://github.com/owner/publisher/pull/1", {
+      ...target,
+      sessionId: "other-owner",
+    });
+    assert.throws(
+      () => store.tracking.migrateRepository({ from: "owner/repo", to: "owner/publisher", repositoryId: 42 }),
+      /ownership collision/,
+    );
+    assert.equal(store.tracking.pr(url).id, original.id);
+    assert.equal(store.tracking.pr(renamed.url).id, renamed.id);
+  } finally {
+    store.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("repository migration preserves the merge gate when a managed issue links the old URL", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "publisher-repository-issue-"));
+  const store = new Store(dir);
+  const db = new DatabaseSync(join(dir, "jobs.sqlite"));
+  try {
+    const original = store.tracking.track(url, target);
+    db.prepare("INSERT INTO managed_issues (id,identity,data) VALUES(?,?,?)").run(
+      "managed-issue",
+      "fixture",
+      JSON.stringify({ prUrl: url }),
+    );
+    assert.throws(
+      () => store.tracking.migrateRepository({ from: "owner/repo", to: "owner/publisher", repositoryId: 42 }),
+      /Managed issues still refer to this repository/,
+    );
+    assert.equal(store.tracking.pr(original.id).url, url);
+  } finally {
+    db.close();
+    store.close();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 test("PR point reads retain fresh observations without decoding unrelated history", async () => {
   const dir = await mkdtemp(join(tmpdir(), "octo-pr-read-"));

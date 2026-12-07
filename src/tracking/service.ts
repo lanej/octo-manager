@@ -355,7 +355,7 @@ export class TrackingService {
     if (this.handoffs && !this.handoffWork) {
       this.handoffWork = this.handoffs
         .drain((request) => {
-          const existing = this.store.prContexts().find((pr) => pr.url === request.url);
+          const existing = this.store.prContextByURL(request.url);
           if (existing) {
             const owner = this.store.agent(existing.ownerAgentId);
             if (

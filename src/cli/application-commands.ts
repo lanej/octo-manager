@@ -1,6 +1,13 @@
 import type { CommandSpec } from "../cli/contracts.js";
 export const commands: CommandSpec[] = [
   {
+    path: "pr migrate-repository <previous> <current>",
+    route: "migrate-repository",
+    capability: "application",
+    description: "Migrate tracked PR URLs after GitHub confirms a repository rename (coordinator stopped)",
+    options: ["--repository-id <id>"],
+  },
+  {
     path: "lifecycle <action>",
     route: "lifecycle",
     capability: "application",
