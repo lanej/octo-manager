@@ -9,7 +9,7 @@ const owner = {
   harness: "codex",
   endpoint: "local",
   sessionId: "implementation",
-  label: "Octo implementation",
+  label: "Publisher implementation",
 };
 const listener = {
   harness: "codex",
@@ -68,7 +68,7 @@ test("many agents listen across PRs with independent receipts and owner-only act
     store.close();
     store = new Store(directory, () => 2000);
     expect(store.tracking.participants(second.id).map((item) => item.label)).toEqual([
-      "Octo implementation",
+      "Publisher implementation",
       "Independent review",
     ]);
     expect(store.tracking.inbox.get(ownerCopy.id)?.acknowledgedAt).toBe(1000);
@@ -93,7 +93,7 @@ test("subscription catchup is idempotent, roster changes supersede chatter and l
       .list(observer.id, 0, false, true)
       .messages.find((item) => item.participantPRId === pr.id);
     if (roster === undefined) throw new Error("Missing roster");
-    expect(roster.body).toContain("octo-manager read");
+    expect(roster.body).toContain("publisher read");
     expect(roster.notice?.role).toBe("observer");
     expect(roster.body).not.toContain("Independent review");
     store.tracking.acknowledgeMessage(roster.id, observer.id);

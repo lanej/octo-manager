@@ -348,7 +348,7 @@ test("native PR attachment survives offline intake, preserves ownership and reco
     const incoming = store.inbox.list(pr.ownerAgentId).messages[0];
     assert(incoming !== undefined);
     assert.equal(incoming.body.split("\n").length, 2);
-    assert(incoming.body.includes(`octo-manager read ${shortId(incoming.id)} --state `));
+    assert(incoming.body.includes(`publisher read ${shortId(incoming.id)} --state `));
     const altered = await hook(directory, {
       session_id: "owner",
       cwd: "/work/feature",
@@ -398,11 +398,11 @@ test("hook installation appends idempotently without rewriting custom hooks and 
   };
   const merged = codexHooks(
     custom,
-    "/home/person with space/.local/bin/octo-manager",
+    "/home/person with space/.local/bin/publisher",
     "/home/person/.local/state/octo-manager",
   );
   assert.deepEqual(
-    codexHooks(merged, "/home/person with space/.local/bin/octo-manager", "/home/person/.local/state/octo-manager"),
+    codexHooks(merged, "/home/person with space/.local/bin/publisher", "/home/person/.local/state/octo-manager"),
     merged,
   );
   assert.equal(custom.hooks.SessionStart.length, 1);

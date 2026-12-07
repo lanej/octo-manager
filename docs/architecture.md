@@ -1,6 +1,6 @@
 # Architecture
 
-Octo Manager coordinates issue remediation and PR delivery. The Bun coordinator owns durable lifecycle state, scheduling, policy decisions, and daemon-backed effects. An OpenTUI dashboard and CLI use the generated [Connect API](api.md). The standalone PR publisher has a separate receipt journal and does not acquire the coordinator's database lock.
+Publisher coordinates issue remediation and PR delivery. The Bun coordinator owns durable lifecycle state, scheduling, policy decisions, and daemon-backed effects. An OpenTUI dashboard and CLI use the generated [Connect API](api.md). The standalone PR publisher has a separate receipt journal and does not acquire the coordinator's database lock.
 
 ## Capability boundaries
 
@@ -33,7 +33,7 @@ The coordinator can post issue questions/plans, create approved follow-ups, publ
 
 ## Code organization
 
-Octo groups code by capability. Start in the folder named for the behavior you are changing and follow the entry point through its application operation, decision, data access, and effects. Split responsibilities into files when the split gives a rule or operation a clear owner.
+Publisher groups code by capability. Start in the folder named for the behavior you are changing and follow the entry point through its application operation, decision, data access, and effects. Split responsibilities into files when the split gives a rule or operation a clear owner.
 
 | Location | Responsibility |
 | --- | --- |

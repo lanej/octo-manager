@@ -50,7 +50,7 @@ export function schedulerClient(directory: string) {
               .then((info) => {
                 if (info.apiVersion !== 2)
                   throw new ConnectError(
-                    "Incompatible Octo API; update the server, CLI, and dashboard together",
+                    "Incompatible Publisher API; update the server, CLI, and dashboard together",
                     Code.FailedPrecondition,
                   );
               })
@@ -61,7 +61,7 @@ export function schedulerClient(directory: string) {
                   (error.code === Code.Unimplemented || error.code === Code.NotFound)
                 )
                   throw new ConnectError(
-                    "Incompatible Octo API; update the server, CLI, and dashboard together",
+                    "Incompatible Publisher API; update the server, CLI, and dashboard together",
                     Code.FailedPrecondition,
                   );
                 throw error;

@@ -1,6 +1,6 @@
 # Issue state machines and flows
 
-Octo keeps issue progress, agent execution, and external effects separate. An agent can finish while its result still needs validation; an issue can be Done while tracker closure remains pending. Message receipt changes neither state machine. This guide describes the implemented transitions; [issue setup and commands](issues.md) cover operation.
+Publisher keeps issue progress, agent execution, and external effects separate. An agent can finish while its result still needs validation; an issue can be Done while tracker closure remains pending. Message receipt changes neither state machine. This guide describes the implemented transitions; [issue setup and commands](issues.md) cover operation.
 
 ## Issue progress and waiting
 
@@ -128,11 +128,11 @@ Timeout handling precedes ordinary result consumption in the assignment poll. A 
 | Implement | Current brief gates plus `auto_implement` or exact-version approval | Publication or merge approval |
 | Publish | Test evidence plus `auto_publish` or exact-version publication approval | Successful creation, merge readiness, or issue completion |
 | Create follow-up | `auto_follow_ups` or approval of the current proposal assignment | Implementation authority for the new issue |
-| Merge through Octo | Existing PR merge gates plus all linked issues in In review, without waiting, pending input, or blocking questions | Acceptance verification or tracker closure |
+| Merge through Publisher | Existing PR merge gates plus all linked issues in In review, without waiting, pending input, or blocking questions | Acceptance verification or tracker closure |
 | Mark Done | Verification-role result in Verification, nonempty evidence, matching tracked PR source head | That GitHub has closed the issue |
 | Close tracker issue | Done, a fresh complete issue observation without new input, and confirmed tracker closure | That an arbitrary closed issue passed verification |
 
-Repository policy changes clear recorded issue approvals and advance the epoch. Current authority is rechecked after awaited operations and immediately before effect dispatch. Already-submitted external operations cannot be rolled back by a later pause or cancel; their confirmations remain evidence without advancing superseded work. The issue merge gate applies to Octo-owned merging, not to direct GitHub merges by another actor. Production's existing PR merge policy remains independent of the clarification timeout.
+Repository policy changes clear recorded issue approvals and advance the epoch. Current authority is rechecked after awaited operations and immediately before effect dispatch. Already-submitted external operations cannot be rolled back by a later pause or cancel; their confirmations remain evidence without advancing superseded work. The issue merge gate applies to Publisher-owned merging, not to direct GitHub merges by another actor. Production's existing PR merge policy remains independent of the clarification timeout.
 
 ## Agent assignment and recovery
 
@@ -170,7 +170,7 @@ Completed agent output is validated independently of transport success. A parsed
 
 ## Commit, publication, verification, and closure
 
-Implementation agents write source in an isolated checkout. The coordinator commits locally because linked-worktree metadata lies outside the agent's writable root. Testing runs the project checks and returns evidence; authorized publication can use a caller-written draft and tested commit, or link a reported existing PR under the same publication gate. Coordinator-created PRs require a clean checkout with the exact tested commit and a confirmed publisher receipt. An existing `prUrl` enrolls tracking; it is not evidence that Octo created that PR. Remediation updates the linked open PR on the same verified repository, base and head branch, using a non-force push of the tested head. It preserves the PR description and reconciles the remote head before advancing, rather than opening another publication. A changed remote head requires observation and retesting.
+Implementation agents write source in an isolated checkout. The coordinator commits locally because linked-worktree metadata lies outside the agent's writable root. Testing runs the project checks and returns evidence; authorized publication can use a caller-written draft and tested commit, or link a reported existing PR under the same publication gate. Coordinator-created PRs require a clean checkout with the exact tested commit and a confirmed publisher receipt. An existing `prUrl` enrolls tracking; it is not evidence that Publisher created that PR. Remediation updates the linked open PR on the same verified repository, base and head branch, using a non-force push of the tested head. It preserves the PR description and reconciles the remote head before advancing, rather than opening another publication. A changed remote head requires observation and retesting.
 
 ```mermaid
 sequenceDiagram
@@ -222,21 +222,21 @@ Review the [decision core](../src/issues/decisions.ts), [application orchestrati
 
 ## Issue event subscriptions
 
-Notification subscriptions are independent of issue execution. `octo-manager issue subscriptions ISSUE_ID` reports the implicit owner and other subscribers, each effective event selection, and its `legacy` or `selected` mode. Subscription operations require an existing enrolled issue and registered agent; they do not load dispatch profiles, change approval, resume workers, or cancel enrollment.
+Notification subscriptions are independent of issue execution. `publisher issue subscriptions ISSUE_ID` reports the implicit owner and other subscribers, each effective event selection, and its `legacy` or `selected` mode. Subscription operations require an existing enrolled issue and registered agent; they do not load dispatch profiles, change approval, resume workers, or cancel enrollment.
 
 ```sh
 # Observe content changes without closure or polling-status notifications.
-octo-manager issue subscribe ISSUE_ID --agent-id AGENT_ID --events title,description,comment
+publisher issue subscribe ISSUE_ID --agent-id AGENT_ID --events title,description,comment
 # Mute this subscriber while preserving enrollment and history.
-octo-manager issue subscribe ISSUE_ID --agent-id AGENT_ID --events none
+publisher issue subscribe ISSUE_ID --agent-id AGENT_ID --events none
 # Reset this subscriber to the legacy delivery default.
-octo-manager issue subscribe ISSUE_ID --agent-id AGENT_ID
+publisher issue subscribe ISSUE_ID --agent-id AGENT_ID
 ```
 
 The event names are `title`, `description`, `comment`, `closed`, `reopened`, `coordinator`, `refresh_failure`, and `refresh_recovery`. The legacy default includes only coordinator progress and refresh failure/recovery notices. Existing owners retain that default until explicitly changed. An omitted RPC filter resets it; a present filter with an empty event array mutes delivery. New observers use the same default when they omit a selection. A comment event identifies a newly observed comment ID/revision, including an edit to an existing comment. Repeated observations of the same comment revision do not notify again.
 
 The first complete provider observation establishes a baseline without replaying historical comments. Complete later snapshots produce observed changes; an incomplete or failed read retains the prior baseline. Polling cannot capture edits that occur and revert entirely between observations. Explicit source-event subscribers can continue read-only observation of terminal issues after retained assignment reconciliation has cleared the assignment identity; closure, reopening, or comments cannot restore execution authority or undo cancellation. Without selected source events, terminal retirement behavior remains unchanged.
 
-Event filtering applies before subscriber inbox creation. Changing preferences also makes excluded pending notices inapplicable, so the normal digest reconciler can withdraw and replace queued mixed digests. Already received notices and immutable digest revisions remain in history; a subscription change cannot retract content already received by a session. Selected content events remain readable when unrelated coordinator status changes. Automatic notifications contain only fixed event identity and kind; `octo-manager messages show RECEIPT --full` inspects bounded untrusted evidence without recording receipt; `octo-manager read RECEIPT` retrieves that evidence and records delivery. The evidence is frozen at observation time, with truncation indicators and full observed-string digests when an excerpt is limited. Current issue state and the original event evidence are separate fields.
+Event filtering applies before subscriber inbox creation. Changing preferences also makes excluded pending notices inapplicable, so the normal digest reconciler can withdraw and replace queued mixed digests. Already received notices and immutable digest revisions remain in history; a subscription change cannot retract content already received by a session. Selected content events remain readable when unrelated coordinator status changes. Automatic notifications contain only fixed event identity and kind; `publisher messages show RECEIPT --full` inspects bounded untrusted evidence without recording receipt; `publisher read RECEIPT` retrieves that evidence and records delivery. The evidence is frozen at observation time, with truncation indicators and full observed-string digests when an excerpt is limited. Current issue state and the original event evidence are separate fields.
 
 The GitHub adapter retains its completeness guard: a comment over 16,000 code units or an incomplete paged comment read marks the whole observation incomplete. This can postpone title, description, and closure events as well as comments; previous complete evidence remains authoritative until a complete observation succeeds. Refresh failure and recovery are independent historical events, so an explicitly selected transient failure remains readable after recovery.

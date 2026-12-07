@@ -121,7 +121,7 @@ function diagnosis(error: unknown, provider?: WorkerProvider): string {
   if (/auth|credential|api.key|401|403|login/i.test(message))
     return provider === "amazon-bedrock"
       ? "Authentication required: configure existing AWS credentials or a Bedrock bearer token"
-      : "Authentication required: use a signed-in Codex session or run octo-manager login";
+      : "Authentication required: use a signed-in Codex session or run publisher login";
   if (/429|rate.limit/i.test(message)) return "Provider rate limit (429)";
   if (/500|502|503|504|ECONNRESET|ETIMEDOUT|EAI_AGAIN/i.test(message)) return "Provider temporarily unavailable (503)";
   if (/model.*not|unknown.*model/i.test(message))
@@ -176,7 +176,7 @@ async function run(task: Task | RepairWorkerTask | StageTask, modelId: string): 
               ),
               tool(
                 "write_file",
-                "Write a resolved text file from the current conflict set. Octo alone stages, rebases, validates, and pushes.",
+                "Write a resolved text file from the current conflict set. Publisher alone stages, rebases, validates, and pushes.",
                 Type.Object({ path: Type.String(), content: Type.String() }, { additionalProperties: false }),
               ),
             ]

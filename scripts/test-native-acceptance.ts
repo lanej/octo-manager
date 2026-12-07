@@ -88,11 +88,11 @@ try {
       recursive: true,
       verbatimSymlinks: true,
     });
-  for (const name of ["package.json", "bun.lock", "build/octo-manager"])
+  for (const name of ["package.json", "bun.lock", "build/publisher"])
     await copyFile(resolve(name), join(release, name));
   const revision = "a".repeat(40);
   await writeFile(join(release, "release.json"), JSON.stringify({ revision, format: "native-aot" }));
-  const binary = join(release, "build/octo-manager");
+  const binary = join(release, "build/publisher");
   const artifact = Bun.spawnSync([binary, "lifecycle", "artifact"], {
     cwd: home,
     env,

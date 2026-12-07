@@ -1,6 +1,6 @@
 # Dashboard
 
-Run `octo-manager dashboard` to connect to a running coordinator. Attention opens first and places uncertain outcomes and operator decisions ahead of ordinary progress. The OpenTUI dashboard is a separate Bun process. Quitting or losing the terminal disconnects its client while the coordinator keeps working.
+Run `publisher dashboard` to connect to a running coordinator. Attention opens first and places uncertain outcomes and operator decisions ahead of ordinary progress. The OpenTUI dashboard is a separate Bun process. Quitting or losing the terminal disconnects its client while the coordinator keeps working.
 
 | View | Evidence and controls |
 | --- | --- |

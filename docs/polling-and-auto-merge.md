@@ -1,20 +1,20 @@
 # Polling, quota forecasts, and auto-merge
 
-Octo owns auto-merge. It does not need GitHub's repository-wide auto-merge setting or register GitHub auto-merge requests. A tracked PR starts with auto-merge off; enrollment and reference discovery never arm it.
+Publisher owns auto-merge. It does not need GitHub's repository-wide auto-merge setting or register GitHub auto-merge requests. A tracked PR starts with auto-merge off; enrollment and reference discovery never arm it.
 
 ## Auto-merge switch
 
 In **Tracking**, press **a** to toggle the **Auto merge** preference for the selected PR. Agents use:
 
 ```sh
-octo-manager pr auto-merge https://github.com/owner/repo/pull/42 --on --agent-id OWNER_ID
-octo-manager pr ready https://github.com/owner/repo/pull/42 --head FULL_SHA --agent-id OWNER_ID
-octo-manager pr auto-merge https://github.com/owner/repo/pull/42 --off --agent-id OWNER_ID
+publisher pr auto-merge https://github.com/owner/repo/pull/42 --on --agent-id OWNER_ID
+publisher pr ready https://github.com/owner/repo/pull/42 --head FULL_SHA --agent-id OWNER_ID
+publisher pr auto-merge https://github.com/owner/repo/pull/42 --off --agent-id OWNER_ID
 ```
 
 Turning the switch on explicitly queues that PR and discovers expected check names from its complete cached check/workflow evidence. An empty check set still requires the owner to declare a no-CI policy; it never silently passes. The switch does not replace the owning agent's assessment of the exact head. Pending provider reviews block assessment and merging; actionable feedback requires an explicit current-head/current-feedback owner assessment. Manual `pr ready` records assessment while leaving auto-merge off and does not resolve or acknowledge review actions. New heads, target/owner/enrollment changes, actionable feedback, or policy changes invalidate readiness. Existing dependency and GitHub eligibility gates remain in force. A paused or cancelled chain takes precedence over the switch.
 
-Turning the switch off revokes future dispatch and clears readiness. A push or merge already accepted by the remote may finish; Octo keeps observing and reporting its outcome. Schema 14 stores `autoMerge` on merge entries. The upgrade preserves older **explicitly queued** entries as enabled and never creates entries for other tracked PRs. Earlier coordinators cannot reopen this schema.
+Turning the switch off revokes future dispatch and clears readiness. A push or merge already accepted by the remote may finish; Publisher keeps observing and reporting its outcome. Schema 14 stores `autoMerge` on merge entries. The upgrade preserves older **explicitly queued** entries as enabled and never creates entries for other tracked PRs. Earlier coordinators cannot reopen this schema.
 
 Merges use GitHub's asynchronous API with an expected head SHA and no rule bypass. Accepted request UUIDs and next-check deadlines are stored on the existing operation. Restart resumes result polling, never resubmits the merge. Unknown outcomes retain the operation lease; HTTP 409 means an existing remote request may still be running, not a definite failure. Native stacked PRs wait for all open predecessors to merge and their target branch to settle, preventing one switch from implicitly merging unselected downstack PRs. Retargeted or changed heads require renewed owner assessment.
 
@@ -22,7 +22,7 @@ Independent check-run IDs remain independent. Only cancelled workflow suites wit
 
 ## Repository check substitutions
 
-When Octo infers expected checks, an owner-bound `octo-manager.toml` can replace the observed names of a substitutable workflow or job with a group of requirements. A rule applies if any exact name in `replace` was observed. Every name in `require` then becomes expected, including jobs GitHub has yet to expose. Explicit check declarations and GitHub-required contexts take precedence and are preserved. Inferred entries under configured rules re-evaluate current applicability and later check observations before merging. Entries with previously saved check declarations retain them.
+When Publisher infers expected checks, an owner-bound `octo-manager.toml` can replace the observed names of a substitutable workflow or job with a group of requirements. A rule applies if any exact name in `replace` was observed. Every name in `require` then becomes expected, including jobs GitHub has yet to expose. Explicit check declarations and GitHub-required contexts take precedence and are preserved. Inferred entries under configured rules re-evaluate current applicability and later check observations before merging. Entries with previously saved check declarations retain them.
 
 ```toml
 [[merging.check_substitutions]]
@@ -32,7 +32,7 @@ replace = ["resources (macos-latest)", "Pi shared resources", "resources (ubuntu
 require = ["resources (ubuntu-latest)", "merge-status:Pi macOS verification"]
 ```
 
-The optional `base` limits a rule to the exact target branch. `owner_prs_only` requires both the repository owner's GitHub login as the PR author and a head branch in the same repository. Missing or different source evidence keeps the ordinary hosted check requirements. If a previously applicable and observed substitution is revoked, Octo requires the original names listed in `replace` that were absent from its `require` list.
+The optional `base` limits a rule to the exact target branch. `owner_prs_only` requires both the repository owner's GitHub login as the PR author and a head branch in the same repository. Missing or different source evidence keeps the ordinary hosted check requirements. If a previously applicable and observed substitution is revoked, Publisher requires the original names listed in `replace` that were absent from its `require` list.
 
 After owner assessment, the regular merge scheduler can proceed once Linux and the current test-merge status pass, even while the hosted macOS job is queued. Receipt-based Ready offers still follow completion of the tracked head checks. See [merge chains](merge-chains.md#queue-and-assess) for the exact test-merge requirement.
 
@@ -64,19 +64,19 @@ The GitHub dashboard shows cadence, queued/in-flight requests, next dispatch and
 
 ## GitHub Event Streams
 
-Set `"eventStreams": true` in `config.json` and restart the coordinator to receive change hints for actively watched and draining PRs. The default is off. This requires Octo's existing GitHub authentication and [Event Streams preview access](https://docs.github.com/en/integrations/how-tos/using-github-event-streams) for that account on GitHub.com. The shared Octokit client obtains credentials through the existing `gh auth token` integration; event ingestion does not require the CLI's `gh event` commands or a particular CLI release.
+Set `"eventStreams": true` in `config.json` and restart the coordinator to receive change hints for actively watched and draining PRs. The default is off. This requires Publisher's existing GitHub authentication and [Event Streams preview access](https://docs.github.com/en/integrations/how-tos/using-github-event-streams) for that account on GitHub.com. The shared Octokit client obtains credentials through the existing `gh auth token` integration; event ingestion does not require the CLI's `gh event` commands or a particular CLI release.
 
 ```json
 {"eventStreams":true}
 ```
 
-Octokit creates subscriptions and opens authenticated streaming responses for reviews, PR lifecycle changes, head changes, merge conflicts, and completed check suites. Platform streams decode UTF-8, and the `eventsource-parser` library handles SSE framing, comments, and bounded buffering. Each event and stream attachment queues the existing PR refresh. Notifications carry no review or merge authority: Octo fetches current evidence and applies its ordinary policies. Multiple hints coalesce; a hint received during a read queues one follow-up after that read, respecting request pacing and cooldowns.
+Octokit creates subscriptions and opens authenticated streaming responses for reviews, PR lifecycle changes, head changes, merge conflicts, and completed check suites. Platform streams decode UTF-8, and the `eventsource-parser` library handles SSE framing, comments, and bounded buffering. Each event and stream attachment queues the existing PR refresh. Notifications carry no review or merge authority: Publisher fetches current evidence and applies its ordinary policies. Multiple hints coalesce; a hint received during a read queues one follow-up after that read, respecting request pacing and cooldowns.
 
 Periodic polling remains active because streams have no replay, may deliver duplicates or out-of-order events, and do not cover ordinary PR conversation comments or REST commit statuses. Check-suite completion does not establish that every required check passed. The coordinator reconnects through its work scheduler; the subscription API reuses an existing subscription or creates a replacement after expiry. Attachment hints refresh any state missed during a gap.
 
-At most 20 active PRs receive listeners, in enrollment order; remaining PRs retain polling. Initial connections and retries use the shared work scheduler, the configured request spacing, and known REST cooldowns. Unexpected stream failures retry from 30 seconds up to 15 minutes. Authentication rejection or unavailable preview access disables event listeners for that coordinator session, with an Activity entry; a missing or forbidden PR disables only that PR's listener. Polling continues. Restart Octo after correcting access. Untracking or archiving a PR closes its stream, and coordinator shutdown aborts and joins active listeners.
+At most 20 active PRs receive listeners, in enrollment order; remaining PRs retain polling. Initial connections and retries use the shared work scheduler, the configured request spacing, and known REST cooldowns. Unexpected stream failures retry from 30 seconds up to 15 minutes. Authentication rejection or unavailable preview access disables event listeners for that coordinator session, with an Activity entry; a missing or forbidden PR disables only that PR's listener. Polling continues. Restart Publisher after correcting access. Untracking or archiving a PR closes its stream, and coordinator shutdown aborts and joins active listeners.
 
-Subscription requests and stream handshakes share Octo's SDK authentication, dispatch gate, quota counters, and cooldowns. The gate is released once stream headers arrive; an open stream does not hold a dispatch slot or prevent ordinary reads. GitHub limits active subscriptions per account and expires them after 24 hours. Closing a listener leaves its subscription to expire or be reused; Octo does not delete subscriptions that another client may share. Account subscription exhaustion leaves polling available while listener retries remain bounded.
+Subscription requests and stream handshakes share Publisher's SDK authentication, dispatch gate, quota counters, and cooldowns. The gate is released once stream headers arrive; an open stream does not hold a dispatch slot or prevent ordinary reads. GitHub limits active subscriptions per account and expires them after 24 hours. Closing a listener leaves its subscription to expire or be reused; Publisher does not delete subscriptions that another client may share. Account subscription exhaustion leaves polling available while listener retries remain bounded.
 
 ## Dashboard forecast
 

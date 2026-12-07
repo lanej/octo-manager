@@ -1,6 +1,6 @@
 # Command-line interface
 
-`octo-manager --help` lists capability groups. Each command owns its arguments and options; `octo-manager pr publish --help` and `octo-manager messages ack --help` work without a running coordinator. `--version` displays the application version. Invalid commands, options, missing arguments, and conflicting switches fail before execution.
+`publisher --help` lists capability groups. Each command owns its arguments and options; `publisher pr publish --help` and `publisher messages ack --help` work without a running coordinator. `--version` displays the application version. Invalid commands, options, missing arguments, and conflicting switches fail before execution.
 
 | Group | Purpose |
 | --- | --- |
@@ -18,9 +18,9 @@
 
 `ack ID`, `merge ID`, and `message ID` remain short commands for agent notifications. Receipt and merge authority remain separate: receiving a command never executes it. Stored digest receipt commands and installed hook entrypoints have narrow compatibility forms; new commands and documentation use capability groups.
 
-Use `--state DIRECTORY` for another coordinator and `--cwd DIRECTORY` for caller context. Identity comes from explicit options or the Octo or agent session environment. Receipt identity must identify a registered session; receipt does not register one. `--json` requests structured output. Agent detection selects concise JSON with complete result pages automatically, and `--full` is reserved for read-only inspection. Agent event streaming requires explicit full inspection. Use the same read-only command with `--full` and the original page/filter arguments to inspect omitted detail. See [agent output](cli-output.md).
+Use `--state DIRECTORY` for another coordinator and `--cwd DIRECTORY` for caller context. Identity comes from explicit options or the Publisher or agent session environment. Receipt identity must identify a registered session; receipt does not register one. `--json` requests structured output. Agent detection selects concise JSON with complete result pages automatically, and `--full` is reserved for read-only inspection. Agent event streaming requires explicit full inspection. Use the same read-only command with `--full` and the original page/filter arguments to inspect omitted detail. See [agent output](cli-output.md).
 
-Octo can infer the caller for `pr track`, `agent register`, `agent inbox`, merge commands that require an actor, and the `read`, `ack`, and `merge` receipt commands.
+Publisher can infer the caller for `pr track`, `agent register`, `agent inbox`, merge commands that require an actor, and the `read`, `ack`, and `merge` receipt commands.
 
 | Agent | `--harness` | Session source |
 | --- | --- | --- |
@@ -34,17 +34,17 @@ Octo can infer the caller for `pr track`, `agent register`, `agent inbox`, merge
 
 Without a session variable, pass `--harness NAME --thread-id ID`. When multiple variables are present, use `--harness NAME` to select one. For existing-agent commands, `--agent-id` takes precedence, followed by `OCTO_MANAGER_AGENT_ID`. Use `--endpoint` or `OCTO_MANAGER_ENDPOINT` to disambiguate multiple registrations. Lookup preserves ownership and recipient checks.
 
-Agents other than Codex register with the local endpoint and pull updates with `octo-manager agent inbox --applicable-only`. Use `octo-manager pr track --url URL` for explicit enrollment after publication.
+Agents other than Codex register with the local endpoint and pull updates with `publisher agent inbox --applicable-only`. Use `publisher pr track --url URL` for explicit enrollment after publication.
 
 ```sh
-octo-manager pr track --url https://github.com/owner/repo/pull/42 --thread-id SESSION
-octo-manager pr list
-octo-manager pr show PR_ID --full
-octo-manager pr auto-merge PR_ID --on --agent-id AGENT_ID --instructions 'After merge, pull latest and reinstall.'
-octo-manager pr policy PR_ID --checks 'Linux checks,macOS checks' --agent-id AGENT_ID
-octo-manager pr policy PR_ID --check 'check (ubuntu-latest, latest)' --check 'check (ubuntu-latest, minimum)' --agent-id AGENT_ID
-octo-manager activity list
-octo-manager history policy owner/repo --policy-version 2 --tier routine
+publisher pr track --url https://github.com/owner/repo/pull/42 --thread-id SESSION
+publisher pr list
+publisher pr show PR_ID --full
+publisher pr auto-merge PR_ID --on --agent-id AGENT_ID --instructions 'After merge, pull latest and reinstall.'
+publisher pr policy PR_ID --checks 'Linux checks,macOS checks' --agent-id AGENT_ID
+publisher pr policy PR_ID --check 'check (ubuntu-latest, latest)' --check 'check (ubuntu-latest, minimum)' --agent-id AGENT_ID
+publisher activity list
+publisher history policy owner/repo --policy-version 2 --tier routine
 ```
 
 `pr policy` updates an active merge entry. Repeat `--check` once per exact GitHub check name, including names with commas.

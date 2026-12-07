@@ -99,7 +99,7 @@ export function commandTree(
 ): Command {
   const root = new Command()
     .configureOutput({ writeErr: () => {}, ...output })
-    .name("octo-manager")
+    .name("publisher")
     .description("Track pull requests and coordinate agent work")
     .version("0.1.0")
     .exitOverride();

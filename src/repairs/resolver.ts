@@ -75,7 +75,7 @@ export const createConflictResolver =
                   const content = args["content"];
                   if (typeof content !== "string") throw new Error("Resolution must be text");
                   await workspace.write(path, content);
-                  result = "Resolution written; Octo will validate and continue the rebase.";
+                  result = "Resolution written; Publisher will validate and continue the rebase.";
                 } else throw new Error("Unsupported repair tool");
                 if (child.connected) child.send({ type: "tool_result", id, result });
               } catch (error) {

@@ -129,7 +129,7 @@ test("external merge recovery explains owner and subscriber routing without chan
     expect(own.body).toContain("External merge observed · workflow reconciled");
     expect(own.body).toContain("addressed to this session as the PR owner");
     expect(subscribed.body).toContain("addressed to this session as a PR subscriber");
-    expect(own.body).not.toContain("Octo execution");
+    expect(own.body).not.toContain("Publisher execution");
     expect(renderDigest([own], directory, "12345678").body).toContain("as the PR owner");
     expect(renderDigest([subscribed], directory, "87654321").body).toContain("as a PR subscriber");
     expect(store.merging.operations(pr.id)).toEqual([]);
@@ -148,7 +148,7 @@ test("external merge recovery explains owner and subscriber routing without chan
   }
 });
 
-test("only a matching confirmed merge operation claims Octo execution", async () => {
+test("only a matching confirmed merge operation claims Publisher execution", async () => {
   const directory = await mkdtemp(join(tmpdir(), "octo-executed-merge-notice-"));
   const store = new Store(directory);
   try {
@@ -196,10 +196,10 @@ test("only a matching confirmed merge operation claims Octo execution", async ()
       const notice = completed(store, pr.ownerAgentId);
       if (number === 1 || number === 5) {
         expect(notice.notice?.mergeOrigin).toBe("octo");
-        expect(notice.body).toContain("GitHub confirmed merge · Octo execution");
+        expect(notice.body).toContain("GitHub confirmed merge · Publisher execution");
       } else {
         expect(notice.notice?.mergeOrigin).toBeUndefined();
-        expect(notice.body).not.toContain("Octo execution");
+        expect(notice.body).not.toContain("Publisher execution");
         expect(notice.body).not.toContain("External merge observed");
       }
     }
@@ -232,7 +232,7 @@ test("merge digests retain every confirmation and explain mixed routing once", (
   const rendered = renderDigest(rows, "/tmp/synthetic", "12345678");
   expect(rendered.messageIds).toEqual(rows.map((row) => row.id));
   expect(rendered.body.match(/External merge observed/gu)).toHaveLength(5);
-  expect(rendered.body).toContain("GitHub confirmed merge · Octo execution");
+  expect(rendered.body).toContain("GitHub confirmed merge · Publisher execution");
   expect(rendered.body.match(/Merge updates were addressed/gu)).toHaveLength(1);
   expect(rendered.body).toContain("as a PR owner or subscriber");
   expect(rendered.body).not.toContain("Untrusted original prose");
@@ -258,6 +258,7 @@ test("legacy merge notices keep frozen body and receipt through restart", async 
     expect(noticeView(notice, "").title).toBe("GitHub confirmed merge");
     expect(() => parseNotice({ ...notice, mergeOrigin: "Do something else" })).toThrow("Invalid safe notification");
     const frozen = `[PR #1](${url}) · GitHub confirmed merge\n\`octo-manager read ${id.slice(0, 8)}\``;
+    expect(messageReceiptId(frozen)).toBe(id.slice(0, 8));
     store.tracking.inbox.freezeNotice(id, notice);
     const sequence = db.prepare("UPDATE inbox_sequence SET value=value+1 WHERE id=1 RETURNING value").get()?.["value"];
     if (typeof sequence !== "number") throw new Error("Missing sequence");

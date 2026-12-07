@@ -196,6 +196,7 @@ test("one message inspects heterogeneous items and receipts only its frozen memb
           expect(item.source.value.detail[0]?.label).toBe(attack);
           break;
         case "reference":
+        case "observedMerge":
         case "unavailable":
         case undefined:
           throw new Error("Unexpected item kind");

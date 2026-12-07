@@ -237,7 +237,7 @@ export class CodexConnection implements AgentConnection {
       const initialize: InitializeParams = {
         clientInfo: {
           name: "octo_manager",
-          title: "Octo Manager",
+          title: "Publisher",
           version: "0.1.0",
         },
         capabilities: this.delivery === "queue" ? { experimentalApi: true, requestAttestation: false } : null,

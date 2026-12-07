@@ -6,7 +6,7 @@ The view retains at most 50 saved operations and one page of at most 50 historic
 
 The inspector keeps caller-reported success separate from confirmed journal outcomes. Saved uncertain merge and external-push operations expose **r reconcile**, bound to the selected saved operation ID. Reconciliation requests a GitHub read; its accepted request remains unconfirmed until new evidence establishes the outcome. Failed reads retain their previous evidence and visibly prevent reconciliation from stale inspection state.
 
-Coordinator events are recorded automatically by existing operations. Work performed outside Octo, such as a calling agent merging a PR or running checks, must be reported explicitly through the CLI or typed RPC. This does not instrument every agent session automatically. Actor metadata and outcomes are supplied by the caller; recording a success does not independently verify execution, authenticate an agent identity, acknowledge a blocker, or resolve it.
+Coordinator events are recorded automatically by existing operations. Work performed outside Publisher, such as a calling agent merging a PR or running checks, must be reported explicitly through the CLI or typed RPC. This does not instrument every agent session automatically. Actor metadata and outcomes are supplied by the caller; recording a success does not independently verify execution, authenticate an agent identity, acknowledge a blocker, or resolve it.
 
 ## Named operations and outcomes
 
@@ -22,10 +22,10 @@ Outcomes are enum values: `attempted`, `succeeded`, `failed`, and `uncertain`. T
 
 ## Report from any harness
 
-Keep the coordinator running with `octo-manager serve`. Use the same `--state` directory for the reporter and dashboard, or set `OCTO_MANAGER_STATE` for the Bun CLI. No worker or PR enrollment is required.
+Keep the coordinator running with `publisher serve`. Use the same `--state` directory for the reporter and dashboard, or set `OCTO_MANAGER_STATE` for the Bun CLI. No worker or PR enrollment is required.
 
 ```sh
-octo-manager activity record \
+publisher activity record \
   --name merge_pr --outcome attempted \
   --request-id pr42-merge-attempt --operation-id pr42-merge \
   --harness codex --thread-id SESSION_ID \
@@ -34,7 +34,7 @@ octo-manager activity record \
 
 # Perform the operation through the calling agent's authorized tools.
 
-octo-manager activity record \
+publisher activity record \
   --name merge_pr --outcome succeeded \
   --request-id pr42-merge-result --operation-id pr42-merge \
   --harness codex --thread-id SESSION_ID \
@@ -42,7 +42,7 @@ octo-manager activity record \
   --detail 'GitHub reports MERGED; fetched main contains the merge commit' \
   --evidence https://github.com/owner/repo/commit/MERGE_SHA
 
-octo-manager activity list --after 0 --json
+publisher activity list --after 0 --json
 ```
 
 Use `failed` when failure is known and `uncertain` when the operation may have happened but confirmation is unavailable. Use `--label TOPIC` for a recognizable session topic. The CLI captures its working directory by default; `--cwd DIR` overrides it. The UI prefers the topic, otherwise the final two directory components, and uses an eight-character session ID only for older reports without context. Topics and directories are capped at 48 display columns; full metadata stays in the stored record and JSON API. Keep `--cwd` fixed when retrying a report from another directory. Tracking enrollment similarly defaults its existing label to the caller’s directory.

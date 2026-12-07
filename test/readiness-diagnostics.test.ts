@@ -74,7 +74,7 @@ test("RPC rejects a stale readiness head with a refresh diagnostic and preserves
     expect(failure.code).toBe(Code.FailedPrecondition);
     expect(failure.rawMessage).toContain(`Readiness head ${newer}`);
     expect(failure.rawMessage).toContain(`observed head ${head}`);
-    expect(failure.rawMessage).toContain(`octo-manager pr refresh ${url}`);
+    expect(failure.rawMessage).toContain(`publisher pr refresh ${url}`);
     expect(failure.rawMessage).toContain("wait until the observed head matches");
     expect(coordinator.store.merging.entries()).toHaveLength(0);
     expect(coordinator.store.merging.operations()).toHaveLength(0);

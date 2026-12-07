@@ -13,14 +13,14 @@ test("native installation selects the executable for both service managers and m
     path: "/usr/bin:/bin",
     configHome: "/fixture/config",
     codexHome: "/fixture/codex",
-    executable: "/fixture/release/build/octo-manager",
+    executable: "/fixture/release/build/publisher",
   };
   expect(serviceCommand(input)).toEqual([input.executable]);
   const linux = serviceDefinition("linux", input, 501);
-  expect(linux.text).toContain('ExecStart="/fixture/release/build/octo-manager" "serve"');
+  expect(linux.text).toContain('ExecStart="/fixture/release/build/publisher" "serve"');
   const mac = serviceDefinition("darwin", input, 501);
   expect(mac.text).toContain(
-    "<key>ProgramArguments</key><array><string>/fixture/release/build/octo-manager</string><string>serve</string></array>",
+    "<key>ProgramArguments</key><array><string>/fixture/release/build/publisher</string><string>serve</string></array>",
   );
   const manual = await startService(
     linux,
@@ -32,7 +32,7 @@ test("native installation selects the executable for both service managers and m
     false,
     "a".repeat(64),
   );
-  expect(manual.manualCommand).toContain("'/fixture/release/build/octo-manager' 'serve'");
+  expect(manual.manualCommand).toContain("'/fixture/release/build/publisher' 'serve'");
 });
 
 test("source development retains module-relative roots and ordinary worker paths", () => {

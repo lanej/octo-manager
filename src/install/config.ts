@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -15,6 +15,7 @@ export function codexHooks(value: unknown, launcher: string, state: string): Rec
   const hooks = result["hooks"];
   if (!object(hooks)) throw new Error("Invalid existing Codex hooks groups");
   const command = `${shellQuote(launcher)} codex-hook --state ${shellQuote(state)}`;
+  const legacyCommand = `${shellQuote(join(dirname(launcher), "octo-manager"))} codex-hook --state ${shellQuote(state)}`;
   for (const event of ["SessionStart", "UserPromptSubmit", "PostToolUse"]) {
     const previous = hooks[event];
     if (previous !== undefined && !Array.isArray(previous)) throw new Error("Invalid existing Codex hook event");
@@ -24,7 +25,10 @@ export function codexHooks(value: unknown, launcher: string, state: string): Rec
         object(group) &&
         Array.isArray(group["hooks"]) &&
         group["hooks"].some(
-          (handler: unknown) => object(handler) && handler["type"] === "command" && handler["command"] === command,
+          (handler: unknown) =>
+            object(handler) &&
+            handler["type"] === "command" &&
+            (handler["command"] === command || handler["command"] === legacyCommand),
         ),
     );
     if (!exists)
@@ -38,14 +42,14 @@ export function codexHooks(value: unknown, launcher: string, state: string): Rec
 }
 
 export function desktopConfig(value: unknown): Record<string, unknown> {
-  if (!object(value)) throw new Error("Invalid Octo configuration");
+  if (!object(value)) throw new Error("Invalid Publisher configuration");
   const result = structuredClone(value);
   if (result["endpoints"] === undefined) result["endpoints"] = {};
   const endpoints = result["endpoints"];
-  if (!object(endpoints)) throw new Error("Invalid Octo endpoints");
+  if (!object(endpoints)) throw new Error("Invalid Publisher endpoints");
   if (endpoints["local"] === undefined) endpoints["local"] = {};
   const local = endpoints["local"];
-  if (!object(local)) throw new Error("Invalid local Octo endpoint");
+  if (!object(local)) throw new Error("Invalid local Publisher endpoint");
   if (local["delivery"] === undefined) local["delivery"] = "queue";
   return result;
 }

@@ -40,7 +40,7 @@ async function fixture(repository: string, revision?: string): Promise<{ url: st
       "git",
       [
         "-c",
-        "user.name=Octo Acceptance",
+        "user.name=Publisher Acceptance",
         "-c",
         "user.email=octo-acceptance@localhost",
         "-c",
@@ -52,7 +52,7 @@ async function fixture(repository: string, revision?: string): Promise<{ url: st
       path,
     );
   await git(["init", "-b", "main"]);
-  await writeFile(join(path, "README.md"), "Disposable Octo merge-chain acceptance fixture.\n");
+  await writeFile(join(path, "README.md"), "Disposable Publisher merge-chain acceptance fixture.\n");
   if (revision !== undefined)
     await writeFile(join(path, "versions.toml"), `[tools.library]\nrevision = "${revision}"\n`);
   await git(["add", "."]);

@@ -26,6 +26,7 @@ import { noticeLabel } from "../security/notifications.js";
 import type { Store } from "../coordinator/store.js";
 import type { DigestRevision } from "./types.js";
 import type { AgentMessage, NotificationSource } from "./message.js";
+import { validPR } from "../security/notifications.js";
 
 const mergeStates: Record<EntryState, DomainMergeEntryState> = {
   waiting: DomainMergeEntryState.WAITING,
@@ -129,6 +130,22 @@ export function inspectMessage(
             state: mergeStates[value.state],
             ...(full ? { detail: wire(DomainMergeEntrySchema, value) } : {}),
           },
+        };
+        return item;
+      }
+      case "observed_merge": {
+        const prUrl = message?.notice?.prUrl;
+        const headSha = message?.notice?.head;
+        if (
+          prUrl === undefined ||
+          validPR(prUrl) === undefined ||
+          headSha === undefined ||
+          !/^[a-f0-9]{40,64}$/u.test(headSha)
+        )
+          return unavailable(source.id);
+        item.source = {
+          case: "observedMerge",
+          value: { $typeName: "octomanager.v2.NotificationObservedMergeItem", prUrl, headSha },
         };
         return item;
       }

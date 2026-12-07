@@ -1,6 +1,6 @@
 # Rebase repairs
 
-Octo can rebase an explicitly selected, enrolled PR onto its current target branch. Git handles clean rebases without a model. A deterministic YAML recipe then tries eligible inline-sequence conflicts. If text conflicts remain, a separate bounded Pi session uses the repair profile’s Codex model and instructions. The owning session and its settings remain untouched. Octo owns fetching, staging, continuing the rebase, checks, pushing, and GitHub verification; the model can read tracked text and write only the current conflicted files.
+Publisher can rebase an explicitly selected, enrolled PR onto its current target branch. Git handles clean rebases without a model. A deterministic YAML recipe then tries eligible inline-sequence conflicts. If text conflicts remain, a separate bounded Pi session uses the repair profile’s Codex model and instructions. The owning session and its settings remain untouched. Publisher owns fetching, staging, continuing the rebase, checks, pushing, and GitHub verification; the model can read tracked text and write only the current conflicted files.
 
 ## Configure and request
 
@@ -25,12 +25,12 @@ Repair profiles are separate from triage profiles. They authorize one repository
 Use the repository’s actual checks and a model available to the existing Codex authentication. The current repair adapter uses the existing isolated Pi worker; changing the profile model does not change the originating Codex session. Other harnesses fail validation until an adapter is implemented. No new credential setup or app-server configuration is required.
 
 ```sh
-octo-manager serve --config /path/to/config.json --state /path/to/state
+publisher serve --config /path/to/config.json --state /path/to/state
 # Enroll the PR from its owning session first, as described in tracking.md.
-octo-manager repair rebase --url https://github.com/owner/repo/pull/42 \
+publisher repair rebase --url https://github.com/owner/repo/pull/42 \
   --profile rebase --request-id pr42-rebase-1 --state /path/to/state
-octo-manager repair list --state /path/to/state
-octo-manager repair list --state /path/to/state --json
+publisher repair list --state /path/to/state
+publisher repair list --state /path/to/state --json
 ```
 
 The rebase command authorizes a source-branch update for that request, subject to its profile and verification. It is not triggered by a notification or merely detecting a conflict. Replaying the same request ID returns the existing attempt; changed input is rejected. A new execution requires a new request ID. Only one active repair per PR is accepted.
@@ -39,9 +39,9 @@ The rebase command authorizes a source-branch update for that request, subject t
 
 Each attempt fetches the source and target into its own private checkout under `STATE/repairs/ATTEMPT`. Both fetched revisions must match the fresh GitHub observation. The first increment supports open, same-repository PRs with linear source history. Forks, source merge commits, binary/deletion/symlink conflicts, and oversized files stop with an explanation. There is no blanket ours/theirs rule, automatic commit skipping, or generated-file recipe in this increment.
 
-Git attempts the rebase first. At each conflict stop, Octo captures the original index stages before trying deterministic recipes. The YAML recipe below runs before the agent; only remaining files go to a new isolated repair session. The session has no shell, Git, push, or general write tool. Writes cannot leave the tracked current conflict set; reads cannot traverse outside the checkout or enter `.git`. Extensions, repository context loading, and built-in file/shell tools are disabled by the existing worker resource loader. These tool restrictions do not sandbox trusted profile check commands or other processes running as the coordinator’s account.
+Git attempts the rebase first. At each conflict stop, Publisher captures the original index stages before trying deterministic recipes. The YAML recipe below runs before the agent; only remaining files go to a new isolated repair session. The session has no shell, Git, push, or general write tool. Writes cannot leave the tracked current conflict set; reads cannot traverse outside the checkout or enter `.git`. Extensions, repository context loading, and built-in file/shell tools are disabled by the existing worker resource loader. These tool restrictions do not sandbox trusted profile check commands or other processes running as the coordinator’s account.
 
-After resolution, Octo checks for conflict markers, continues the rebase, confirms target ancestry and a clean worktree, and runs every configured local check. A fresh PR observation must still match the original source and target. The push uses an exact `--force-with-lease` for the observed source head and does not push tags. A concurrently changed source is not overwritten. Target checks are bounded observations rather than an atomic lock: a later target movement blocks verification and requires another attempt.
+After resolution, Publisher checks for conflict markers, continues the rebase, confirms target ancestry and a clean worktree, and runs every configured local check. A fresh PR observation must still match the original source and target. The push uses an exact `--force-with-lease` for the observed source head and does not push tags. A concurrently changed source is not overwritten. Target checks are bounded observations rather than an atomic lock: a later target movement blocks verification and requires another attempt.
 
 After a confirmed push, the attempt stays awaiting checks until GitHub observes the exact resulting head, unchanged target, mergeability, complete check evidence, and every configured GitHub check completed successfully, neutrally, or skipped. Any observed failed check fails the attempt. Empty or partial collections cannot prove success. Temporary GitHub read failures retain pending verification and retry after 15 seconds without rebasing or pushing again. Awaiting verification resumes after coordinator restart.
 
@@ -70,9 +70,9 @@ SQLite migration 5 adds `conflict_cases`, linked to `repair_attempts`. Each case
 `ListConflictCases` returns up to 100 summaries after a numeric cursor, excluding source text. `GetConflictCase` returns full retained evidence. Both use typed Connect messages. Join the case’s repair ID with `ListRepairs` to distinguish recipe application from final validation, push, and hosted-check outcomes. Empty or missing text evidence cannot establish what a recipe would have done.
 
 ```sh
-octo-manager conflict list --state /path/to/state
-octo-manager conflict list --after 100 --json --state /path/to/state
-octo-manager conflict show 1 --json --state /path/to/state
+publisher conflict list --state /path/to/state
+publisher conflict list --after 100 --json --state /path/to/state
+publisher conflict show 1 --json --state /path/to/state
 ```
 
 This corpus supports later grouping by recipe, path, decision, and repair outcome, and offline reproduction from the captured three versions. It does not automatically promote a recurring pattern into a trusted rule. Repository owners can put approved guidance, such as using block sequences in frequently edited configuration, into the existing repair profile’s `instructions` and repository formatter policy. The next recipe should earn its scope through retained examples and validation rather than increasingly broad agent instructions.

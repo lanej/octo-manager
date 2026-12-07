@@ -428,7 +428,7 @@ export class MergeStore {
     this.saveEntry(next);
     this.event("merge_entry_updated", `${state}: ${next.detail}`, entry.prId);
     const pr = this.tracking.pr(entry.prId);
-    const body = `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${next.detail}\nMerge chain: ${shortId(entry.chainId)} · Entry: ${shortId(entry.id)}\nInspect: \`octo-manager chain show ${shortId(entry.chainId)}\``;
+    const body = `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${next.detail}\nMerge chain: ${shortId(entry.chainId)} · Entry: ${shortId(entry.id)}\nInspect: \`publisher chain show ${shortId(entry.chainId)}\``;
     this.notice(
       pr,
       "entry",
@@ -702,7 +702,7 @@ export class MergeStore {
             "entry",
             entry.id,
             String(next.version),
-            `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${entry.detail}\nMerge chain: ${shortId(chain.id)}\nInspect: \`octo-manager chain show ${shortId(chain.id)}\``,
+            `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${entry.detail}\nMerge chain: ${shortId(chain.id)}\nInspect: \`publisher chain show ${shortId(chain.id)}\``,
             [EntryState.WaitingOwner, EntryState.Blocked, EntryState.Uncertain].includes(entry.state),
           );
         }
@@ -878,7 +878,7 @@ export class MergeStore {
         throw new ReadinessPreconditionError("PR tracking is disabled; enroll this PR before marking ready");
       if (!observation || observation.headSha !== head)
         throw new ReadinessPreconditionError(
-          `Readiness head ${head} does not match observed head ${observation?.headSha ?? "unavailable"}; run \`octo-manager pr refresh ${pr.url}\` and wait until the observed head matches before marking ready`,
+          `Readiness head ${head} does not match observed head ${observation?.headSha ?? "unavailable"}; run \`publisher pr refresh ${pr.url}\` and wait until the observed head matches before marking ready`,
         );
       const pending = pendingReviewReason(observation);
       if (pending !== undefined) throw new ReadinessPreconditionError(pending);

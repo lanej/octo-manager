@@ -1,17 +1,17 @@
 # Local installation and Codex integration
 
-Octo takes over GitHub check and review monitoring after a PR is enrolled. Agents can finish their local work and move on; completed checks and new or edited review summaries, inline comments, and conversation comments return through the durable inbox. A notification requests triage and reporting; it does not grant repair or merge authority.
+Publisher takes over GitHub check and review monitoring after a PR is enrolled. Agents can finish their local work and move on; completed checks and new or edited review summaries, inline comments, and conversation comments return through the durable inbox. A notification requests triage and reporting; it does not grant repair or merge authority.
 
 ## Install on macOS or Linux
 
-Use an environment-provided Bun meeting `package.json` `engines.bun` (currently 1.4.4 or later), the repository dependencies, GitHub CLI with an existing login, and the Go toolchain from `go.mod`. Commit reviewed source changes before installing:
+Use an environment-provided Bun meeting `package.json` `engines.bun` (currently 1.4.4 or later), the repository dependencies, GitHub CLI with an existing login. Commit reviewed source changes before installing:
 
 ```sh
 bun scripts/install-local.ts --codex
-~/.local/bin/octo-manager dashboard
+~/.local/bin/publisher dashboard
 ```
 
-The installer builds a revision-specific release under `~/.local/share/octo-manager/releases/`, installs production dependencies with lifecycle scripts disabled, and points the stable launcher at `current`. The installer checks Bun on `PATH` before changing the installation, and the launcher and service use the environment's Bun. The service retains the installation-time `PATH`, including the shared Bun directory, and uses absolute release paths, so it does not depend on a source checkout, shell startup files, or the caller's working directory. Octo does not install or copy Bun. Newer qualifying runtime versions are accepted; startup checks the minimum again. If the runtime's directory changes, reinstall Octo to refresh the service environment. Existing state stays in `~/.local/state/octo-manager` unless `OCTO_MANAGER_STATE` overrides it. Do not run a manual coordinator against the same state while starting the service. `--stage-only` publishes the immutable release and its version 1 artifact receipt while preserving the selected launcher, configuration, service definition, and existing owner. `--no-start` promotes consumers only after a compatible native checkpoint or authoritative owner absence, then leaves service activation to the controlled handover.
+The installer builds a revision-specific release under `~/.local/share/octo-manager/releases/`, installs production dependencies with lifecycle scripts disabled, and points the stable launcher at `current`. The installer checks Bun on `PATH` before changing the installation, and the launcher and service use the environment's Bun. The service retains the installation-time `PATH`, including the shared Bun directory, and uses absolute release paths, so it does not depend on a source checkout, shell startup files, or the caller's working directory. Publisher does not install or copy Bun. Newer qualifying runtime versions are accepted; startup checks the minimum again. If the runtime's directory changes, reinstall Publisher to refresh the service environment. Existing state stays in `~/.local/state/octo-manager` unless `OCTO_MANAGER_STATE` overrides it. Do not run a manual coordinator against the same state while starting the service. `--stage-only` publishes the immutable release and its version 1 artifact receipt while preserving the selected launcher, configuration, service definition, and existing owner. `--no-start` promotes consumers only after a compatible native checkpoint or authoritative owner absence, then leaves service activation to the controlled handover.
 
 Each successful coordinator start emits a JSON readiness record retaining `ready` and `state`, with UTC `at`, process `pid`, actual `runtime` name/version and `release` identity. Installed release identity comes from metadata beside the running executable; missing, invalid or unreadable metadata produces an explicit unavailable status rather than using the caller's checkout revision.
 
@@ -24,15 +24,29 @@ launchctl kickstart -k gui/$(id -u)/com.lanej.octo-manager
 
 Linux uses a systemd user unit at the selected configuration home’s `systemd/user/octo-manager.service`. If no user manager is available, installation completes with `started: false` and a safely quoted foreground command that preserves HOME, PATH, state, configuration and Codex home. An available manager’s configuration or startup failure remains an error. Linux service logs are available through `journalctl --user -u octo-manager.service`. `--home DIR` supports a separate installation root; normal configuration overrides `XDG_CONFIG_HOME` and `CODEX_HOME` remain supported.
 
+## Upgrade from Octo Manager
+
+Use the same installation home, configuration home and state override when upgrading. The installer promotes the Publisher release through the existing service slot and ownership checks. It keeps the original release root and configuration, the durable coordinator database and inbox, and the standalone publication journal. The installed `octo-manager` launcher forwards old scripts and frozen receipt commands to `publisher`. Already configured Codex hooks can keep using that launcher, so the upgrade does not register a second hook for the same event and state.
+
+The installer recognizes the managed shared-Bun and native AOT launchers. If it reports an unrecognized legacy launcher, preserve the original and reconcile any Codex hook that invokes it before retrying with `--codex`. This can apply to older installations that used a private Bun runtime and to custom wrappers.
+
+| Surface | Upgrade mapping |
+| --- | --- |
+| CLI and native build | `publisher`, `bin/publisher` and `build/publisher` are canonical. |
+| Environment | The existing `OCTO_MANAGER_*` and native build variables keep their meanings. |
+| Files and databases | Keep the `octo-manager` directories under config, state and the installation root. The repository policy stays in `octo-manager.toml` and PR contracts stay in `.octo/`. |
+| Service | Reuse `com.lanej.octo-manager` on macOS and `octo-manager.service` on Linux. Service drop-ins and the coordinator lock stay with the existing installation. |
+| Wire and GitHub identity | Preserve the `octomanager.v2` protocol and the existing GitHub repository URL during the CLI upgrade. |
+
 ## Native AOT installation
 
 Pass `--native --aot-bun /absolute/path/to/verified/bun` to build and install the coordinator and its workers as a native executable. Native compilation uses the explicitly selected experimental compiler; ordinary installation continues to use the stable environment Bun. A native request fails if that compiler is missing or incompatible and never falls back to interpreted JavaScript. See the [native build guide](native-build.md) for the compiler pin, verification, runtime requirements, and private acceptance command.
 
-Native releases use `<revision>-native-aot` directories, separate from interpreted releases of the same revision. Their launcher and service execute `build/octo-manager` directly; `release.json` records the format and compiler source revision, reported version, and executable SHA-256. The artifact identity binds the kernel-mapped executable, metadata and shipped resources. Existing activation checkpoints, owner verification and graceful retirement apply to both formats.
+Native releases use `<revision>-native-aot` directories, separate from interpreted releases of the same revision. Their launcher and service execute `build/publisher` directly; `release.json` records the format and compiler source revision, reported version, and executable SHA-256. The artifact identity binds the kernel-mapped executable, metadata and shipped resources. Existing activation checkpoints, owner verification and graceful retirement apply to both formats.
 
 ## GitHub traffic history
 
-The GitHub tab groups Octo’s REST attempts, GraphQL attempts, and cache reuses into hourly buckets. It shows the latest 24 buckets by default, including the current partial hour. Use `octo-manager dashboard --github-hours 6` to select 1–168 buckets. Changing the display window does not change GitHub polling or quota forecasts.
+The GitHub tab groups Publisher’s REST attempts, GraphQL attempts, and cache reuses into hourly buckets. It shows the latest 24 buckets by default, including the current partial hour. Use `publisher dashboard --github-hours 6` to select 1–168 buckets. Changing the display window does not change GitHub polling or quota forecasts.
 
 Hourly counters retain up to 168 UTC-aligned hours in memory, independently of the rolling minute samples and GitHub quota resets. History begins when the coordinator starts and resets when it restarts; time before startup is not reported as zero traffic. Startup and current hours are labeled partial, without extrapolating their counts. Bucket timestamps use the configured presentation timezone, including `TZ`; numeric offsets distinguish repeated local hours during DST transitions.
 
@@ -44,15 +58,15 @@ Hourly counters retain up to 168 UTC-aligned hours in memory, independently of t
 
 `--codex` appends three command-hook groups to `CODEX_HOME/hooks.json` without reordering or replacing existing hooks. It defaults an absent local endpoint delivery mode to `queue`, preserving an explicitly selected delivery mode. It changes neither MCP configuration nor Codex trust settings.
 
-Codex requires review and trust of new hook definitions through its supported `/hooks` flow before they execute. Review the three Octo commands pointing at the installed launcher; see the [Codex hook documentation](https://learn.chatgpt.com/docs/hooks). Installation alone does not establish hook activation. Existing running sessions may need to reload their hooks or resume after approval.
+Codex requires review and trust of new hook definitions through its supported `/hooks` flow before they execute. Review the three Publisher commands pointing at the installed launcher; see the [Codex hook documentation](https://learn.chatgpt.com/docs/hooks). Installation alone does not establish hook activation. Existing running sessions may need to reload their hooks or resume after approval.
 
 | Event | Behavior |
 | --- | --- |
 | SessionStart | Register the current session and recover applicable unread notifications. |
-| UserPromptSubmit | Record receipt of an exact incoming Octo message and recover applicable unread notifications. |
+| UserPromptSubmit | Record receipt of an exact incoming Publisher message and recover applicable unread notifications. |
 | PostToolUse | After successful native `attach_artifact` of a GitHub pull request, queue enrollment under the calling session. |
 
-PR attachment is the initial automatic enrollment path for the Codex desktop app. A plain CLI session or a PR that is never attached still needs explicit `octo-manager pr track --url URL --thread-id THREAD_ID`. Arbitrary shell output and GitHub URLs in prose do not trigger enrollment. Subagent hooks use Codex's parent session ID, preserving parent ownership.
+PR attachment is the initial automatic enrollment path for the Codex desktop app. A plain CLI session or a PR that is never attached still needs explicit `publisher pr track --url URL --thread-id THREAD_ID`. Arbitrary shell output and GitHub URLs in prose do not trigger enrollment. Subagent hooks use Codex's parent session ID, preserving parent ownership.
 
 ## Delivery and recovery
 
