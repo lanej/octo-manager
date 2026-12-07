@@ -771,7 +771,7 @@ export class MergeStore {
         if (
           !reference ||
           reference.prId !== pr.id ||
-          reference.targetUrl.replace("/issues/", "/pull/") !== upstream.url
+          this.tracking.currentURL(reference.targetUrl.replace("/issues/", "/pull/")) !== upstream.url
         )
           throw new Error("Reference does not establish this dependency pair");
         this.db
@@ -1064,10 +1064,27 @@ export class MergeStore {
           text: item.body,
           url: item.url,
         });
-    const found = references(pr, sources, tracked),
-      seen = new Set(found.map((ref) => ref.id));
+    const found = references(pr, sources, tracked, (url) => this.tracking.currentURL(url));
     this.transaction(() => {
       const existing = new Map(this.refs(pr.id).map((ref) => [ref.id, ref]));
+      const referenceKey = (ref: Pick<PRReference, "sourceKey" | "targetUrl" | "targetKind" | "excerpt" | "hint">) =>
+        fingerprint([
+          ref.sourceKey,
+          ref.targetKind === "pr" ? this.tracking.currentURL(ref.targetUrl) : ref.targetUrl,
+          ref.targetKind,
+          ref.excerpt,
+          ref.hint,
+        ]);
+      const historical = new Map<string, PRReference>();
+      if (this.tracking.renamedPRURL(pr.url) !== undefined)
+        for (const ref of existing.values()) {
+          if (ref.targetKind === "pr" && this.tracking.currentURL(ref.targetUrl) !== ref.targetUrl)
+            historical.set(referenceKey(ref), ref);
+        }
+      const matched = found.map(
+        (ref) => existing.get(ref.id) ?? (historical.size === 0 ? undefined : historical.get(referenceKey(ref))) ?? ref,
+      );
+      const seen = new Set(matched.map((ref) => ref.id));
       for (const prior of [...existing.values()].filter((ref) => ref.active)) {
         const complete =
           prior.sourceKey === "description"
@@ -1080,7 +1097,7 @@ export class MergeStore {
             .run(prior.id);
         }
       }
-      for (const ref of found) {
+      for (const ref of matched) {
         const prior = existing.get(ref.id);
         if (!prior)
           this.saveReference({

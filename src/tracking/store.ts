@@ -31,7 +31,14 @@ import {
 } from "./types.js";
 import type { TrackingConfig } from "./config.js";
 import { selectProfile } from "./config.js";
-import { canonicalPR } from "../github/pr-identity.js";
+import {
+  createRepositoryRenameTable,
+  migrateRepositoryRename,
+  previousRepositoryName,
+  trackedPRURL,
+  type RepositoryRename,
+} from "./repository-renames.js";
+import { parseGitHubPR } from "../github/pr-identity.js";
 import { alreadyReported, checkWatchFindings, closeProgress, findings } from "./policy.js";
 
 import {
@@ -70,6 +77,7 @@ export class TrackingStore {
     private assessments: AssessmentStore,
     private observedMerge: (pr: TrackedPR) => void,
   ) {
+    createRepositoryRenameTable(db);
     db.exec("CREATE INDEX IF NOT EXISTS deliveries_by_recipient ON deliveries(recipient_agent_id,id,action_id,state)");
     this.observations = new SQLiteObservationRepository(db);
     this.subscriptions = new Subscriptions(db, now, (id) => this.agent(id), notificationRepository);
@@ -263,6 +271,7 @@ export class TrackingStore {
   }
 
   private prRow(id: string) {
+    if (id.startsWith("https://github.com/")) id = this.currentURL(id);
     const row = (this.prByIdentity ??= this.db.prepare(
       "SELECT * FROM tracked_prs WHERE rowid=(SELECT min(rowid) FROM (SELECT rowid FROM tracked_prs WHERE id=? UNION ALL SELECT rowid FROM tracked_prs WHERE url=?))",
     )).get(id, id);
@@ -278,11 +287,42 @@ export class TrackingStore {
     return this.trackedPR(this.prRow(id));
   }
 
+  currentURL(url: string): string {
+    return trackedPRURL(this.db, url);
+  }
+
+  renamedPRURL(url: string): string | undefined {
+    const { owner, repository } = parseGitHubPR(url);
+    return this.db
+      .prepare("SELECT 1 FROM tracked_repository_aliases WHERE current_name=? LIMIT 1")
+      .get(`${owner}/${repository}`)
+      ? url
+      : undefined;
+  }
+
+  prContextByURL(url: string): Omit<TrackedPR, "observation"> | undefined {
+    const row = this.db.prepare("SELECT * FROM tracked_prs WHERE url=?").get(this.currentURL(url));
+    return row ? this.decodePRContext(row) : undefined;
+  }
+
+  migrateRepository(rename: RepositoryRename): number {
+    return this.transaction(() => {
+      const migrated = migrateRepositoryRename(this.db, rename);
+      if (migrated > 0)
+        this.event("repository_renamed", `${rename.from} became ${rename.to} (${String(rename.repositoryId)})`, "");
+      return migrated;
+    });
+  }
+
   track(url: string, target: AgentTarget): TrackedPR {
     return this.transaction(() => {
-      url = canonicalPR(url);
+      const { owner, repository, pull } = parseGitHubPR(url);
+      const name = `${owner.toLowerCase()}/${repository.toLowerCase()}`;
+      const renamed = previousRepositoryName(this.db, name);
+      if (renamed !== undefined)
+        throw new Error(`Enroll with the current URL: https://github.com/${renamed}/pull/${pull}`);
+      const existing = this.prContextByURL(url);
       const agent = this.register(target);
-      const existing = this.prs().find((p) => p.url === url);
       if (existing) {
         if (existing.ownerAgentId !== agent.id) throw new Error("PR already has another owner; use assign");
         if (!existing.enabled || existing.state === TrackingState.Archived) {
@@ -299,7 +339,7 @@ export class TrackingStore {
         .prepare(
           "INSERT INTO tracked_prs(id,url,origin_agent_id,owner_agent_id,enabled,created_at_ms,updated_at_ms) VALUES(?,?,?,?,1,?,?)",
         )
-        .run(id, url, agent.id, agent.id, at, at);
+        .run(id, this.currentURL(url), agent.id, agent.id, at, at);
       this.event("pr_tracked", "PR enrolled", id);
       return this.pr(id);
     });

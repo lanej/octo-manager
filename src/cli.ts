@@ -71,6 +71,18 @@ async function execute(parsed: ParsedCommand): Promise<void> {
   );
   const command = positionals[0] ?? "",
     argument = positionals[1];
+  if (command === "migrate-repository") {
+    const { verifyRepositoryRename } = await import("./tracking/repository-renames.js");
+    const rename = await verifyRepositoryRename(argument ?? "", positionals[2] ?? "", Number(values["repository-id"]));
+    const { Store } = await import("./coordinator/store.js");
+    const store = new Store(directory);
+    try {
+      printResult(parsed, { ...rename, migrated: store.tracking.migrateRepository(rename) });
+    } finally {
+      store.close();
+    }
+    return;
+  }
   if (command === "lifecycle") {
     if (argument === "artifact") {
       console.log(JSON.stringify({ expected_identity: artifactIdentity() }));

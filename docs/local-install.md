@@ -38,6 +38,16 @@ The installer recognizes the managed shared-Bun and native AOT launchers. If it 
 | Service | Reuse `com.lanej.octo-manager` on macOS and `octo-manager.service` on Linux. Service drop-ins and the coordinator lock stay with the existing installation. |
 | Wire and GitHub identity | Preserve the `octomanager.v2` protocol and the existing GitHub repository URL during the CLI upgrade. |
 
+### Move a tracked repository to a new GitHub name
+
+Record the numeric repository ID from GitHub before changing its name. Stop enrollment and settle pending publication, merge, and repair operations for the repository before the cutover. Stop the coordinator through its managed lifecycle and take a consistent backup of the state directory. After GitHub reports the new name, migrate the tracked URLs before restarting the coordinator:
+
+```sh
+publisher pr migrate-repository OWNER/OLD_NAME OWNER/NEW_NAME --repository-id GITHUB_ID --json
+```
+
+The command requires both names to resolve to the recorded GitHub ID and current name. It updates tracked URLs atomically under the coordinator lock. Ownership, observations, receipts, and historical links stay associated with the same tracked PR. The old URLs of already enrolled PRs resolve to those same records, subject to the current owner checks. New enrollment and checkout binding require the current name. A collision between enrolled URLs, an affected managed issue, or work with a pending merge or repair effect aborts the migration. Keep the old GitHub name reserved for redirects and update local Git remotes and installation sources to the current name. Reconcile outstanding standalone publication receipts before moving the repository, using their original receipt IDs. Start a release with migration support against the migrated state.
+
 ## Native AOT installation
 
 Pass `--native --aot-bun /absolute/path/to/verified/bun` to build and install the coordinator and its workers as a native executable. Native compilation uses the explicitly selected experimental compiler; ordinary installation continues to use the stable environment Bun. A native request fails if that compiler is missing or incompatible and never falls back to interpreted JavaScript. See the [native build guide](native-build.md) for the compiler pin, verification, runtime requirements, and private acceptance command.

@@ -142,6 +142,7 @@ export function commandTree(
       if (flags === "--off") option.conflicts("on");
       const required: Record<string, string[]> = {
         track: ["url"],
+        "migrate-repository": ["repository-id"],
         "submit summarize-pr": ["url"],
         rebase: ["url", "profile", "request-id"],
         "merge-ready": ["head"],

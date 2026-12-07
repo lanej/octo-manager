@@ -110,6 +110,7 @@ export function references(
   pr: Pick<TrackedPR, "id" | "url">,
   sources: ReferenceSource[],
   known: readonly Pick<TrackedPR, "url">[],
+  resolveURL: (url: string) => string = canonicalPR,
 ): Omit<PRReference, "decision" | "createdAt" | "active">[] {
   const result = new Map<string, Omit<PRReference, "decision" | "createdAt" | "active">>();
   const repository = new URL(pr.url).pathname.split("/").slice(1, 3).join("/");
@@ -129,12 +130,12 @@ export function references(
         target = canonicalPR(
           `https://github.com/${repo === "" || repo === undefined ? repository : repo}/pull/${number ?? ""}`,
         );
-        if (!known.some((item) => item.url === target)) {
+        if (!known.some((item) => item.url === resolveURL(target))) {
           target = target.replace("/pull/", "/issues/");
           targetKind = "issue_or_pr";
         }
       }
-      if (target === pr.url || target.length > 512) continue;
+      if ((targetKind === "pr" && resolveURL(target) === pr.url) || target.length > 512) continue;
       const at = match.index,
         begin = source.text.lastIndexOf("\n", at) + 1,
         end = source.text.indexOf("\n", at);
