@@ -83,11 +83,16 @@ const labels: Record<SafeNotice["kind"], string> = {
   participants: "Participants changed",
   submission: "Submission update",
   merge: "Merge workflow update",
-  update: "Octo update",
+  update: "Publisher update",
   issue: "Issue update",
 };
 
 export function noticeLabel(notice: SafeNotice): string {
+  if (notice.mergeState === EntryState.Merged) {
+    if (notice.mergeOrigin === "external") return "External merge observed · workflow reconciled";
+    if (notice.mergeOrigin === "octo") return "GitHub confirmed merge · Publisher execution";
+    return "GitHub confirmed merge";
+  }
   return notice.issueEventKind === undefined
     ? labels[notice.kind]
     : `Issue ${notice.issueEventKind.replaceAll("_", " ")}`;
@@ -167,7 +172,7 @@ export function noticeView(
 ): NoticeView {
   const url = notice.prUrl === undefined ? undefined : validPR(notice.prUrl);
   const group: NoticeReference =
-    url === undefined ? { label: "Octo" } : { label: `PR #${new URL(url).pathname.split("/").at(-1) ?? ""}`, url };
+    url === undefined ? { label: "Publisher" } : { label: `PR #${new URL(url).pathname.split("/").at(-1) ?? ""}`, url };
   const head = notice.head !== undefined && /^[a-f0-9]{40,64}$/u.test(notice.head) ? notice.head : undefined;
   const reference =
     url !== undefined && head !== undefined
@@ -211,14 +216,7 @@ export function noticeView(
   return {
     group,
     reference,
-    title:
-      notice.mergeState === EntryState.Merged
-        ? notice.mergeOrigin === "external"
-          ? "External merge observed · workflow reconciled"
-          : notice.mergeOrigin === "octo"
-            ? "GitHub confirmed merge · Octo execution"
-            : "GitHub confirmed merge"
-        : noticeLabel(notice),
+    title: noticeLabel(notice),
     fields,
   };
 }

@@ -68,6 +68,7 @@ export class TrackingStore {
     ) => void,
     notificationRepository: NotificationRepository,
     private assessments: AssessmentStore,
+    private observedMerge: (pr: TrackedPR) => void,
   ) {
     db.exec("CREATE INDEX IF NOT EXISTS deliveries_by_recipient ON deliveries(recipient_agent_id,id,action_id,state)");
     this.observations = new SQLiteObservationRepository(db);
@@ -203,8 +204,10 @@ export class TrackingStore {
   reconcileCachedRetirement(): void {
     this.transaction(() => {
       for (const pr of this.prs())
-        if (pr.enabled && pr.observation && prLifecycle(pr.observation.lifecycle) === PRLifecycle.Merged)
+        if (pr.enabled && pr.observation && prLifecycle(pr.observation.lifecycle) === PRLifecycle.Merged) {
+          this.observedMerge(pr);
           this.retirement.cachedMergedInside(pr.id, pr.observation);
+        }
     });
   }
 
@@ -825,6 +828,7 @@ export class TrackingStore {
         existing.push(a);
         this.enqueue(a);
       }
+      if (prLifecycle(o.lifecycle) === PRLifecycle.Merged) this.observedMerge({ ...p, observation: o });
       this.retirement.observeInside(p.id, o);
       return this.pr(p.id);
     });

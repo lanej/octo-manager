@@ -201,11 +201,66 @@ async function fixture(initialReview: string | null = null) {
   };
 }
 
+test("the owner reads a GitHub merge confirmation with the observed PR and head", async () => {
+  const f = await fixture();
+  try {
+    f.current.observation.lifecycle = "merged";
+    f.observe();
+    await f.coordinator.digests.flush();
+    const active = f.coordinator.store.digests.active(f.pr.ownerAgentId);
+    assert(active !== undefined);
+    const delivered = f.coordinator.store.digests.version(active.id, active.revision);
+    const receipt = messageReceiptId(delivered.body);
+    assert(receipt !== undefined);
+    expect(delivered.body).toContain("GitHub confirmed merge");
+    const cli = Bun.spawn(
+      [process.execPath, resolve("src/cli.ts"), "read", receipt, "--state", f.directory, "--json"],
+      {
+        env: {
+          ...process.env,
+          CODEX_THREAD_ID: owner.sessionId,
+          OCTO_MANAGER_AGENT_ID: "",
+          OCTO_MANAGER_ENDPOINT: "local",
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(cli.stdout).text(),
+      new Response(cli.stderr).text(),
+      cli.exited,
+    ]);
+    expect(code, stderr).toBe(0);
+    const response: unknown = JSON.parse(stdout);
+    expect(response).toMatchObject({
+      message: {
+        items: [
+          {
+            applicable: true,
+            acknowledgedAtMs: "1000",
+            summary: "GitHub confirmed merge",
+            observedMerge: { prUrl: url, headSha: head },
+          },
+        ],
+      },
+    });
+    expect(
+      f.coordinator.store.tracking.inbox
+        .list(f.pr.ownerAgentId)
+        .messages.some((message) => message.notice?.mergeState === EntryState.Merged),
+    ).toBe(false);
+    expect(f.writes).toBe(0);
+  } finally {
+    await f.close();
+  }
+});
+
 test("Ready offers one read command; hook receipt alone cannot merge; explicit CLI request survives restart and replays once", async () => {
   const f = await fixture();
   try {
     expect(f.notice.body).toContain(`[PR #38](${url}) · Ready`);
-    expect(f.notice.body).toContain(`\`octo-manager read ${f.id}`);
+    expect(f.notice.body).toContain(`\`publisher read ${f.id}`);
     expect(f.notice.body).not.toContain("Ack:");
     const before = f.reads;
     await f.coordinator.merging.tick();
@@ -551,14 +606,14 @@ test("a collapsed message keeps one read command and only one unambiguous merge 
     const single = renderDigest([message, extra], f.directory, "12345678-1234-4123-8123-123456789abc", (row) =>
       row.id === message.id ? { summary: "Ready", mergeTarget: target } : {},
     );
-    expect(single.body).toContain("octo-manager read 12345678");
+    expect(single.body).toContain("publisher read 12345678");
     expect(single.mergeTarget).toEqual(target);
     expect(single.messageIds).toHaveLength(2);
     const multiple = renderDigest([message, extra], f.directory, "12345678-1234-4123-8123-123456789abc", (row) => ({
       summary: "Ready",
       mergeTarget: row.id === message.id ? target : { ...target, prId: "another-pr" },
     }));
-    expect(multiple.body).toContain("octo-manager read 12345678");
+    expect(multiple.body).toContain("publisher read 12345678");
     expect(multiple.mergeTarget).toBeUndefined();
   } finally {
     await f.close();
@@ -634,7 +689,7 @@ test("a queue observer cannot cancel the direct-turn owner's check delivery", as
       .list(observer.id, 0, false, true)
       .messages.find((m) => m.workflowPRId === pr.id);
     if (queuedReady === undefined) throw new Error("No observer Ready notice");
-    expect(queuedReady.body).toContain("octo-manager read");
+    expect(queuedReady.body).toContain("publisher read");
     expect(queuedReady.notice?.role).toBe("observer");
     expect(coordinator.merging.receipts.presentation(queuedReady).mergeTarget).toBeUndefined();
     for (let attempt = 0; attempt < 50 && !sent.includes(pr.ownerAgentId); attempt++) {
@@ -1147,7 +1202,7 @@ test("delivery receipt and working state cannot authorize feedback; explicit CLI
     f.coordinator.store.tracking.progress(action.id, f.pr.ownerAgentId, true);
     const blocked = await refreshedReceipt(f);
     expect(blocked.body).toContain("Review feedback requires owner assessment");
-    expect(blocked.body).not.toContain("octo-manager merge");
+    expect(blocked.body).not.toContain("publisher merge");
     const read = await schedulerClient(f.directory).readNotificationMessage({
       id: blocked.id,
       agentId: f.pr.ownerAgentId,
@@ -1155,7 +1210,7 @@ test("delivery receipt and working state cannot authorize feedback; explicit CLI
     expect(
       read.instructions.some(
         (item) =>
-          item.instructions.includes(`octo-manager pr ready ${url} --head ${head}`) &&
+          item.instructions.includes(`publisher pr ready ${url} --head ${head}`) &&
           item.instructions.includes(`--agent-id ${f.pr.ownerAgentId}`),
       ),
     ).toBe(true);
@@ -1169,7 +1224,7 @@ test("delivery receipt and working state cannot authorize feedback; explicit CLI
     await f.reopen();
     const ready = await refreshedReceipt(f);
     expect(ready.body).toContain("· Ready");
-    expect(ready.body).toContain("octo-manager read");
+    expect(ready.body).toContain("publisher read");
     expect(
       (
         await schedulerClient(f.directory).getNotificationMessage({
@@ -1201,7 +1256,7 @@ test("edited feedback invalidates owner assessment and its previous Ready receip
     f.observe();
     await ownerAssessment(f);
     const ready = await refreshedReceipt(f);
-    expect(ready.body).toContain("octo-manager read");
+    expect(ready.body).toContain("publisher read");
     expect(
       (
         await schedulerClient(f.directory).getNotificationMessage({

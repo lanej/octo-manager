@@ -6,7 +6,7 @@
 
 > [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback (3)
 >
-> `octo-manager read 1234abcd`
+> `publisher read 1234abcd`
 
 One command retrieves the feedback and records delivery. All examples use illustrative PRs, commits and IDs.
 
@@ -23,10 +23,10 @@ Each of these first lines is followed by the same read command shown above.
 | [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks passed |
 | [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks completed |
 | [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Participants changed |
-| Octo · Submission update |
+| Publisher · Submission update |
 | [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Merge workflow update |
-| Octo · Octo update |
-| Octo · Issue update |
+| Publisher · Publisher update |
+| Publisher · Issue update |
 | [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · GitHub confirmed merge |
 
 ## Readiness states
@@ -50,19 +50,19 @@ Readiness can replace the usual check completion heading. Reading the message re
 >
 > [PR #43 @ aaaaaaaa](https://github.com/owner/repo/pull/43/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Merge conflict
 >
-> `octo-manager read 1234abcd`
+> `publisher read 1234abcd`
 
 ### PR without a validated commit
 
 > [PR #42](https://github.com/owner/repo/pull/42) · Review feedback
 >
-> `octo-manager read 1234abcd`
+> `publisher read 1234abcd`
 
 ### Custom state directory
 
 > [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback
 >
-> `octo-manager read 1234abcd --state '/var/lib/octo demo'`
+> `publisher read 1234abcd --state '/var/lib/octo demo'`
 
 ## Direct delivery
 
@@ -70,7 +70,7 @@ A direct turn contains one item and uses the same heading and read command.
 
 > [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback
 >
-> `octo-manager read 1234abcd`
+> `publisher read 1234abcd`
 
 ## Reference
 

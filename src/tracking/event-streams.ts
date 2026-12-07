@@ -131,7 +131,7 @@ export class EventStreamService {
           } else this.unavailableResources.add(id);
           this.options.report?.(
             "unavailable",
-            `${url}: ${reason}; polling remains active. Restart Octo after resolving access.`,
+            `${url}: ${reason}; polling remains active. Restart Publisher after resolving access.`,
           );
           return;
         }

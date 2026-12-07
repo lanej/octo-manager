@@ -9,11 +9,11 @@ A public message belongs to one recipient and contains one or more typed items u
 The frozen membership and original rendered text do not change. New membership or rendered content creates a new message ID. Producer state, item applicability and receipt timestamps are current inspection views and can change without rewriting that delivery. Missing history appears as an unavailable item rather than disappearing from the collection.
 
 
-`octo-manager read ID` retrieves every item’s evidence and records delivery in one call. It labels producer content as untrusted, separates current operator instructions by the original item IDs to which they apply, and does not accept work or merge. It omits redundant original rendered bodies and bypasses ordinary compact-output truncation so findings are not silently lost. Agent output keeps the JSON shape while removing internal bookkeeping, action profiles, assessment history and duplicated serialized assessment evidence; findings and assessment conclusions remain intact. Use `message ID --full` for complete read-only inspection. Evidence responses are preflighted against a 4 MiB budget within the coordinator’s 16 MiB transport response limit; oversized or unencodable evidence fails without recording receipt. Retrying reads the same frozen membership; source detail and operator policy are current views.
+`publisher read ID` retrieves every item’s evidence and records delivery in one call. It labels producer content as untrusted, separates current operator instructions by the original item IDs to which they apply, and does not accept work or merge. It omits redundant original rendered bodies and bypasses ordinary compact-output truncation so findings are not silently lost. Agent output keeps the JSON shape while removing internal bookkeeping, action profiles, assessment history and duplicated serialized assessment evidence; findings and assessment conclusions remain intact. Use `message ID --full` for complete read-only inspection. Evidence responses are preflighted against a 4 MiB budget within the coordinator’s 16 MiB transport response limit; oversized or unencodable evidence fails without recording receipt. Retrying reads the same frozen membership; source detail and operator policy are current views.
 
-`octo-manager message ID` remains read-only and inspects the entire message as safe metadata. `--full` deliberately exposes untrusted producer details and original text. `octo-manager ack ID` records delivery for the original members only; it does not accept or resolve their work. Owner-authorized merging remains a separate operation. The [typed API](../proto/octomanager/v2/notifications.proto) defines `NotificationMessage`, `NotificationItem` and their variants; [API guidance](api.md) describes compatibility.
+`publisher message ID` remains read-only and inspects the entire message as safe metadata. `--full` deliberately exposes untrusted producer details and original text. `publisher ack ID` records delivery for the original members only; it does not accept or resolve their work. Owner-authorized merging remains a separate operation. The [typed API](../proto/octomanager/v2/notifications.proto) defines `NotificationMessage`, `NotificationItem` and their variants; [API guidance](api.md) describes compatibility.
 
-When Octo observes that a queued item no longer needs attention, it withdraws the digest or replaces it with the remaining items. An accepted owner assessment removes covered review feedback from that owner's queue. If the old message reaches the agent, `octo-manager read ID` labels stale items and omits their instructions while recording receipt.
+When Publisher observes that a queued item no longer needs attention, it withdraws the digest or replaces it with the remaining items. An accepted owner assessment removes covered review feedback from that owner's queue. If the old message reaches the agent, `publisher read ID` labels stale items and omits their instructions while recording receipt.
 
 ## What merits delivery
 
@@ -42,9 +42,9 @@ Automatic evidence projections use fixed labels and coordinator-owned metadata. 
 | `Participants changed` | The PR's owner/listener roster changed; inspect membership when coordination is needed. |
 | `Submission update` | A retained submission callback has changed state or needs input; inspect the submission item. |
 | `Merge workflow update` | An explicitly requested merge workflow has a relevant state change; inspect the merge entry's typed state and details. |
-| `GitHub confirmed merge` | A merge entry records a confirmed merge; perform only follow-up already authorized by the task. |
+| `GitHub confirmed merge` | GitHub confirmed the merge through a queue outcome or the tracked PR's observed lifecycle. Perform only follow-up already authorized by the task. |
 | `Issue update` | An issue lifecycle has an outstanding waiting condition or reaches Done; inspect its stage and waiting state. |
-| `Octo update` | A legacy/fallback projection could not provide a more specific label; the label alone is not a reason to notify. |
+| `Publisher update` | A legacy/fallback projection could not provide a more specific label; the label alone is not a reason to notify. |
 
 Queued readiness presentation can replace an ordinary completion title with the following fixed labels. These labels summarize a coordinator decision at message creation; the merge operation rechecks current authority and evidence.
 
@@ -68,7 +68,7 @@ Queued readiness presentation can replace an ordinary completion title with the 
 | Instructions | Fixed coordinator guidance and operator-controlled task/repository instructions. GitHub feedback and assessor prose cannot populate this field. |
 | Inspection/receipt commands | A notification carries only `read ID`; compatible `message`, `ack` and `merge` operations share the public ID. A non-default state directory adds a safely quoted `--state` argument. |
 
-Notifications contain only linked PR/commit headings, fixed reasons, optional item counts and one `octo-manager read ID` command. Matching headings and reasons share a count; different PRs, commits or reasons use separate lines above the shared command. Assessment, role, subject identifiers and operator instructions belong in retrieval, not the notification body. Every selected original member remains in the receipt.
+Notifications contain only linked PR/commit headings, fixed reasons, optional item counts and one `publisher read ID` command. Matching headings and reasons share a count; different PRs, commits or reasons use separate lines above the shared command. Assessment, role, subject identifiers and operator instructions belong in retrieval, not the notification body. Every selected original member remains in the receipt.
 
 Direct delivery starts a turn with one item in the same format. Historical direct notices retain their original markers and fields. Hooks and history reconciliation still require the exact immutable body.
 
@@ -82,6 +82,7 @@ Operator instructions remain a separate source of authority. Task instructions a
 | --- | --- | --- |
 | `action` | Identity, state, fixed notification kind, validated evidence head, timestamps and any assessment metadata linked by the frozen notice. Covers conflicts, failed checks, completed check watches, change requests and review feedback. | The typed blocker, original feedback/check/review evidence, execution profile and diagnostics; linked assessment input and analysis. |
 | `merge` | Merge-entry ID, chain ID and current state. | The typed merge-entry record, including producer detail. |
+| `observedMerge` | PR URL and the head SHA from the retained GitHub merge observation. | The same frozen observation fields. |
 | `issue` | Issue ID, current stage and waiting state. | The managed issue record, including its title, detail and brief when present. |
 | `submission` | Archived submission ID and current state. | The archived submission record and its retained producer/worker evidence. |
 | `participants` | Tracked PR ID and current participant count. | The current roster with roles, labels and harness metadata. Labels do not establish availability or permission. |
@@ -112,7 +113,7 @@ Receipt means the recipient accepted delivery context. Action acceptance, workin
 
 Readiness checks the current GitHub gates, required checks, target, method and dependency policy. Owner readiness is pinned to the reviewed head and feedback state. Changing the target creates a new immutable offer even when the visible summary stays the same. [Receipt merges](receipt-merges.md) retain separate receipt, accepted request, confirmed merge and unknown-outcome states.
 
-`octo-manager pr auto-merge PR --on --agent-id AGENT --instructions 'Fix actionable review feedback; after merge pull and reinstall.'` stores operator-provided follow-up instructions. Instructions persist through restart, are limited to 1,000 UTF-8 bytes, and can be cleared with `--instructions ''`. They remain bound to the configuring agent and tracking epoch. Changing them does not assess feedback, record readiness or authorize a newer head. Octo delivers the instruction; its receipt does not prove the follow-up happened.
+`publisher pr auto-merge PR --on --agent-id AGENT --instructions 'Fix actionable review feedback; after merge pull and reinstall.'` stores operator-provided follow-up instructions. Instructions persist through restart, are limited to 1,000 UTF-8 bytes, and can be cleared with `--instructions ''`. They remain bound to the configuring agent and tracking epoch. Changing them does not assess feedback, record readiness or authorize a newer head. Publisher delivers the instruction; its receipt does not prove the follow-up happened.
 
 ## Contract sources
 

@@ -75,7 +75,7 @@ export function serviceDefinition(platform: string, input: ServiceInput, uid: nu
     kind: "systemd",
     file: join(input.configHome, "systemd/user/octo-manager.service"),
     target: "octo-manager.service",
-    text: `[Unit]\nDescription=Octo Manager\n\n[Service]\nType=simple\nWorkingDirectory=${input.release.replaceAll("%", "%%")}\nExecStart=${[...serviceCommand(input), "serve"].map(execQuote).join(" ")}\n${Object.entries(
+    text: `[Unit]\nDescription=Publisher\n\n[Service]\nType=simple\nWorkingDirectory=${input.release.replaceAll("%", "%%")}\nExecStart=${[...serviceCommand(input), "serve"].map(execQuote).join(" ")}\n${Object.entries(
       environment,
     )
       .map(([key, value]) => `Environment=${quote(key + "=" + value)}`)
@@ -162,7 +162,7 @@ export async function startService(
       run("/bin/launchctl", ["kickstart", definition.target]);
       for (let attempt = 0; ; attempt++) {
         if (/state = running/u.test(run("/bin/launchctl", ["print", definition.target]))) break;
-        if (attempt >= 49) throw new Error("Octo service did not report running");
+        if (attempt >= 49) throw new Error("Publisher service did not report running");
         await new Promise<void>((resolve) => {
           setTimeout(resolve, 100);
         });

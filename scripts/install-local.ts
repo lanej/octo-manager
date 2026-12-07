@@ -107,6 +107,19 @@ async function configure(path: string, value: unknown, backup: string): Promise<
   await atomic(path, serialized, 0o600);
 }
 
+function launcherScript(current: string, binary: string, name: string, native: boolean, minimum: string): string {
+  if (native) return `#!/bin/sh\nexec ${shellQuote(join(current, "build", binary))} "$@"\n`;
+  return `#!/bin/sh\nif ! command -v bun >/dev/null 2>&1; then\n  printf '%s\\n' ${shellQuote(`${name} requires Bun ${minimum} on PATH. Install or upgrade Bun in the environment.`)} >&2\n  exit 1\nfi\nexec bun ${shellQuote(join(current, "dist", "cli.js"))} "$@"\n`;
+}
+
+function managedLauncher(body: string, current: string, binary: string, name: string): boolean {
+  const minimum = body.match(/requires Bun (>=[0-9]+\.[0-9]+\.[0-9]+) on PATH/u)?.[1];
+  return (
+    body === launcherScript(current, binary, name, true, bunRequirement) ||
+    (minimum !== undefined && body === launcherScript(current, binary, name, false, minimum))
+  );
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -123,7 +136,7 @@ async function main(): Promise<void> {
   requireBun(process.versions["bun"]);
   const bun = Bun.which("bun");
   if (bun === null)
-    throw new Error(`Octo Manager requires Bun ${bunRequirement} on PATH. Install Bun in the environment.`);
+    throw new Error(`Publisher requires Bun ${bunRequirement} on PATH. Install Bun in the environment.`);
   requireBun(run(bun, ["--version"]).trim());
   if (run("git", ["status", "--porcelain"]).trim() !== "")
     throw new Error("Commit reviewed source changes before installing a versioned release");
@@ -134,7 +147,8 @@ async function main(): Promise<void> {
   const home = resolve(values.home ?? homedir()),
     base = join(home, ".local", "share", "octo-manager"),
     state = resolve(process.env["OCTO_MANAGER_STATE"] ?? join(home, ".local", "state", "octo-manager"));
-  const launcher = join(home, ".local", "bin", "octo-manager"),
+  const launcher = join(home, ".local", "bin", "publisher"),
+    legacyLauncher = join(home, ".local", "bin", "octo-manager"),
     release = join(
       base,
       "releases",
@@ -149,7 +163,7 @@ async function main(): Promise<void> {
   const hooks = values.codex === true && !stageOnly ? codexHooks(await json(hooksPath), launcher, state) : undefined;
   const config = values.codex === true && !stageOnly ? desktopConfig(await json(configPath)) : undefined;
   const gh = Bun.which("gh");
-  if (gh === null && !stageOnly) throw new Error("Install gh before configuring Octo");
+  if (gh === null && !stageOnly) throw new Error("Install gh before configuring Publisher");
   const path = [
     ...new Set([
       dirname(bun),
@@ -167,19 +181,30 @@ async function main(): Promise<void> {
     path,
     configHome,
     codexHome,
-    ...(native ? { executable: join(release, "build/octo-manager") } : {}),
+    ...(native ? { executable: join(release, "build/publisher") } : {}),
   };
   const definition = serviceDefinition(process.platform, input, uid),
-    plist = definition.file;
+    plist = definition.file,
+    current = join(base, "current");
   const available = stageOnly ? false : managerAvailable(definition, (command, args) => run(command, args));
   if (!stageOnly && (await exists(plist)) && !(await readFile(plist, "utf8")).includes(join(base, "releases")))
     throw new Error("An unrecognized service definition exists; preserve it before installing");
   if (
     !stageOnly &&
     (await exists(launcher)) &&
-    ((await lstat(launcher)).isSymbolicLink() || !(await readFile(launcher, "utf8")).includes("octo-manager"))
+    (!(await lstat(launcher)).isFile() ||
+      !managedLauncher(await readFile(launcher, "utf8"), current, "publisher", "Publisher"))
   )
     throw new Error("An unrecognized launcher exists; preserve it before installing");
+  const legacyInstalled = !stageOnly && (await exists(legacyLauncher));
+  const previousLauncher =
+    legacyInstalled && (await lstat(legacyLauncher)).isFile() ? await readFile(legacyLauncher, "utf8") : undefined;
+  const shim = `#!/bin/sh\nexec ${shellQuote(launcher)} "$@"\n`;
+  const managedLegacy =
+    previousLauncher !== undefined &&
+    (managedLauncher(previousLauncher, current, "octo-manager", "Octo Manager") || previousLauncher === shim);
+  if (values.codex === true && legacyInstalled && !managedLegacy)
+    throw new Error("An unrecognized legacy launcher exists; reconcile existing Codex hooks before installing");
   await privateDirectory(base);
   const binding = stageOnly ? undefined : await readCheckpointBinding(process.env);
   const lock = join(base, ".install-lock");
@@ -194,13 +219,13 @@ async function main(): Promise<void> {
         );
       run(bun, ["run", "build"]);
       const nativeCompiler =
-        native && compiler !== undefined ? buildNative(compiler, join(source, "build/octo-manager")) : undefined;
+        native && compiler !== undefined ? buildNative(compiler, join(source, "build/publisher")) : undefined;
       await privateDirectory(stage);
       await privateDirectory(join(stage, "build"));
       run(bun, ["node_modules/typescript/bin/tsc", "--outDir", join(stage, "dist")]);
       if (native) {
-        await copyFile(join(source, "build/octo-manager"), join(stage, "build/octo-manager"));
-        await chmod(join(stage, "build/octo-manager"), 0o755);
+        await copyFile(join(source, "build/publisher"), join(stage, "build/publisher"));
+        await chmod(join(stage, "build/publisher"), 0o755);
       }
       await stageDependencies(stage);
       run(bun, ["install", "--production", "--frozen-lockfile", "--ignore-scripts"], stage);
@@ -251,7 +276,6 @@ async function main(): Promise<void> {
     stagedRelease.promotion_state = "attempted";
     stagedRelease.promoted = null;
     await privateDirectory(state);
-    const current = join(base, "current");
     if ((await exists(current)) && !(await lstat(current)).isSymbolicLink())
       throw new Error("Preserve the non-symlink current installation");
     const temporary = join(base, `.current-${randomUUID()}`);
@@ -262,13 +286,12 @@ async function main(): Promise<void> {
     const backups = join(state, "install-backups", revision);
     await privateDirectory(backups);
     if (await exists(launcher)) await atomic(join(backups, "launcher"), await readFile(launcher, "utf8"), 0o600);
-    await atomic(
-      launcher,
-      native
-        ? `#!/bin/sh\nexec ${shellQuote(join(current, "build", "octo-manager"))} "$@"\n`
-        : `#!/bin/sh\nif ! command -v bun >/dev/null 2>&1; then\n  printf '%s\\n' ${shellQuote(`Octo Manager requires Bun ${bunRequirement} on PATH. Install or upgrade Bun in the environment.`)} >&2\n  exit 1\nfi\nexec bun ${shellQuote(join(current, "dist", "cli.js"))} "$@"\n`,
-      0o755,
-    );
+    await atomic(launcher, launcherScript(current, "publisher", "Publisher", native, bunRequirement), 0o755);
+    if (!legacyInstalled || managedLegacy) {
+      if (previousLauncher !== undefined && previousLauncher !== shim)
+        await atomic(join(backups, "legacy-launcher"), previousLauncher, 0o600);
+      if (previousLauncher !== shim) await atomic(legacyLauncher, shim, 0o755);
+    }
     if (hooks !== undefined) await configure(hooksPath, hooks, join(backups, "hooks.json"));
     if (config !== undefined) await configure(configPath, config, join(backups, "config.json"));
     await atomic(definition.file, definition.text, 0o600);
@@ -294,7 +317,7 @@ async function main(): Promise<void> {
         ...service,
         ...(definition.kind === "launchd" ? { plist } : {}),
         codexHooks: hooksPath,
-        hookTrust: "Review new Octo definitions through Codex /hooks before native activation",
+        hookTrust: "Review new Publisher definitions through Codex /hooks before native activation",
       }),
     );
   } finally {

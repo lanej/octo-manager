@@ -552,8 +552,8 @@ test("live capture and digest preserve collision-aware action, delivery and asse
     const first = f.store.tracking.inbox.get(messages[0] ?? ""),
       second = f.store.tracking.inbox.get(messages[1] ?? "");
     if (first === undefined || second === undefined) throw new Error("Missing captured notices");
-    expect(first.body).toContain("octo-manager read deadbeef1");
-    expect(second.body).toContain("octo-manager read deadbeef2");
+    expect(first.body).toContain("publisher read deadbeef1");
+    expect(second.body).toContain("publisher read deadbeef2");
     expect(first.notice?.references?.action).toBe("facefeed1");
     expect(second.notice?.references?.action).toBe("facefeed2");
     expect(first.notice?.references?.assessment).toBe("a55e55ed1");

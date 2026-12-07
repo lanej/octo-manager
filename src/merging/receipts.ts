@@ -145,7 +145,7 @@ export class ReceiptMerges {
             ? {
                 instructions:
                   message.recipientAgentId === pr.ownerAgentId
-                    ? `Review and address current feedback or record its accepted disposition, then attest with \`octo-manager pr ready ${pr.url} --head ${pr.observation.headSha}\`. For a shell without a registered session identity, add \`--agent-id ${pr.ownerAgentId}\`.`
+                    ? `Review and address current feedback or record its accepted disposition, then attest with \`publisher pr ready ${pr.url} --head ${pr.observation.headSha}\`. For a shell without a registered session identity, add \`--agent-id ${pr.ownerAgentId}\`.`
                     : "The PR owner must assess current feedback and attest readiness for this head.",
               }
             : {}),

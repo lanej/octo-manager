@@ -97,6 +97,7 @@ message NotificationItem {
     NotificationParticipantsItem participants = 14;
     NotificationReferenceItem reference = 15;
     NotificationUnavailableItem unavailable = 16;
+    NotificationObservedMergeItem observed_merge = 17;
   }
   optional string untrusted_body = 20;
 }
@@ -107,6 +108,11 @@ message NotificationMergeItem {
   DomainMergeEntryState state = 3;
   // Full inspection may include untrusted producer detail.
   DomainMergeEntry detail = 4;
+}
+// NotificationObservedMergeItem identifies a GitHub merge observed without a queue outcome.
+message NotificationObservedMergeItem {
+  string pr_url = 1;
+  string head_sha = 2;
 }
 // NotificationIssueItem identifies an issue without forwarding its title or discussion by default.
 message NotificationIssueItem {

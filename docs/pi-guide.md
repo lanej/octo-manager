@@ -1,10 +1,10 @@
 # Building a bounded worker with Pi
 
-Pi's coding-agent SDK supplies a model conversation, tool execution, session history, and an event stream. An agent harness supplies the surrounding application: what work is allowed, how it is scheduled, where effects happen, and how completion is verified. Octo Manager uses Pi 1.5.0 as the reasoning loop inside a worker process; its coordinator and API remain ordinary application code.
+Pi's coding-agent SDK supplies a model conversation, tool execution, session history, and an event stream. An agent harness supplies the surrounding application: what work is allowed, how it is scheduled, where effects happen, and how completion is verified. Publisher uses Pi 1.5.0 as the reasoning loop inside a worker process; its coordinator and API remain ordinary application code.
 
 ## SDK pieces
 
-| Pi component | Responsibility | Octo Manager choice |
+| Pi component | Responsibility | Publisher choice |
 |---|---|---|
 | `ModelRuntime` | Models, providers, credentials | OpenAI Codex provider with existing authentication |
 | `createAgentSession` / `AgentSession` | Prompt, model/tool loop, events, abort, disposal | One session per attempt |
@@ -25,7 +25,7 @@ The worker counts model turns and tool calls, batches text progress, and aborts 
 
 ## Codex integration
 
-Codex remains the interactive implementer and submits bounded work through `bin/octo-manager`. The [project skill](../.agents/skills/octo-manager/SKILL.md) provides the contract without installing an MCP server. Keep the request ID and job ID, observe state with `get`, and follow durable events with `events`. An uncertain submission is retried with the same request ID; a successful submission is only an acknowledgment.
+Codex remains the interactive implementer and submits bounded work through `bin/publisher`. The [project skill](../.agents/skills/octo-manager/SKILL.md) provides the contract without installing an MCP server. Keep the request ID and job ID, observe state with `get`, and follow durable events with `events`. An uncertain submission is retried with the same request ID; a successful submission is only an acknowledgment.
 
 The CLI and OpenTUI dashboard use generated clients for the [Connect API](api.md). This allows another Codex integration to speak the same contract without embedding Pi or importing SQLite. Dashboard disconnect cancels only its observation stream; job cancellation is an explicit API operation.
 

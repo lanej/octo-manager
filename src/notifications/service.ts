@@ -501,7 +501,7 @@ export class DigestService {
               queueId: item.queueId,
             });
             if (active?.id === known.id || known.cleanupPending)
-              throw new Error("Managed queue content was edited outside Octo");
+              throw new Error("Managed queue content was edited outside Publisher");
             continue;
           }
           if (terminal(known)) await this.cancel(connection, agent, item, known.id, "received or cancelled digest");

@@ -39,7 +39,7 @@ async function credential(): Promise<string> {
     if (token === "" || /\s/u.test(token)) throw new Error("Invalid credential");
     return token;
   } catch {
-    throw new Error("GitHub authentication unavailable; run gh auth login -h github.com and restart Octo");
+    throw new Error("GitHub authentication unavailable; run gh auth login -h github.com and restart Publisher");
   }
 }
 
@@ -117,7 +117,7 @@ export function sdkTransports(
       (token) =>
         new Octokit({
           auth: token,
-          userAgent: "octo-manager",
+          userAgent: "publisher",
           request: {
             fetch: async (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
               boundedResponse(await fetcher(input, init)),

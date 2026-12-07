@@ -3,6 +3,7 @@ import type { SafeNotice } from "../security/notifications.js";
 export type NotificationSource =
   | { kind: "action"; id: string }
   | { kind: "merge"; id: string }
+  | { kind: "observed_merge"; id: string }
   | { kind: "issue"; id: string }
   | { kind: "submission"; id: string }
   | { kind: "participants"; id: string }

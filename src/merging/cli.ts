@@ -104,7 +104,7 @@ export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promi
   );
   const client = schedulerClient(directory);
   if ("actorId" in input && input.actorId.trim() === "") {
-    if (values["agent-id"] !== undefined) throw new Error("--agent-id requires a nonblank Octo agent ID.");
+    if (values["agent-id"] !== undefined) throw new Error("--agent-id requires a nonblank Publisher agent ID.");
     const target = sessionTarget(values);
     input.actorId = (await client.resolveAgentSession({ target })).agentId;
   }

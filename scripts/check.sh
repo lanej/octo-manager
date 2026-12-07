@@ -5,4 +5,4 @@ bun scripts/generate-message-docs.ts --check
 python3 scripts/check-protobuf.py all
 bun run build
 node --max-old-space-size=4096 scripts/check-typescript.mjs
-shellcheck bin/octo-manager scripts/generate.sh scripts/check.sh scripts/build.sh
+shellcheck bin/publisher scripts/generate.sh scripts/check.sh scripts/build.sh

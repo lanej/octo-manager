@@ -251,7 +251,7 @@ export async function publicationCLI(parsed: Parsed): Promise<boolean> {
         printAgentError(
           typeof value.error === "string" ? value.error : (value.error?.fix ?? `Publisher launch ${value.state}`),
           `publication_${value.state}`,
-          `Receipt ${value.id} is ${value.state}; inspect with octo-manager publication show ${value.id}`,
+          `Receipt ${value.id} is ${value.state}; inspect with publisher publication show ${value.id}`,
         );
         return;
       }

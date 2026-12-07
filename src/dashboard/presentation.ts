@@ -83,7 +83,7 @@ export function listContent(
 ): StyledText {
   if (rows.length === 0)
     return new StyledText([
-      fg(palette.muted)(connection === "Live" ? `No ${screen.toLowerCase()} records` : "Waiting for Octo…"),
+      fg(palette.muted)(connection === "Live" ? `No ${screen.toLowerCase()} records` : "Waiting for Publisher…"),
     ]);
   const chunks: TextChunk[] = [];
   let group: DeliveryPresentation["group"] | undefined;

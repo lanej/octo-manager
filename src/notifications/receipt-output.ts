@@ -71,7 +71,7 @@ export function receiptOutput(response: AcknowledgeAgentDigestResponse, state?: 
     },
     items: candidates.slice(0, 20),
     omittedItems: Math.max(0, candidates.length - 20),
-    inspect: `octo-manager messages inspect ${shortId(receipt.id)} --revision ${String(receipt.revision)}${stateFits ? stateSuffix : ""}`,
+    inspect: `publisher messages inspect ${shortId(receipt.id)} --revision ${String(receipt.revision)}${stateFits ? stateSuffix : ""}`,
     ...(stateFits ? {} : { inspectState: "Reuse the same --state argument" }),
   };
   while (Buffer.byteLength(JSON.stringify(result)) > 6000 && result.items.length > 0) {

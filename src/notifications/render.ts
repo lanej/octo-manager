@@ -20,7 +20,7 @@ const defaultDirectory = () => join(homedir(), ".local/state/octo-manager");
 
 function readFooter(id: string, directory: string): string {
   const args = resolve(directory) === defaultDirectory() ? id : `${id} --state ${quote(directory)}`;
-  const command = `octo-manager read ${args}`;
+  const command = `publisher read ${args}`;
   const fence = "`".repeat(1 + Math.max(0, ...[...command.matchAll(/`+/gu)].map((match) => match[0].length)));
   return `${fence}${command}${fence}`;
 }
@@ -153,7 +153,7 @@ export function messageReceiptId(body: string): string | undefined {
   const command = footer.slice(fence.length, end);
   const parts = command.split(" ");
   const id = parts[2];
-  return parts[0] === "octo-manager" &&
+  return (parts[0] === "publisher" || parts[0] === "octo-manager") &&
     (parts[1] === "ack" || parts[1] === "merge" || parts[1] === "read") &&
     id !== undefined &&
     /^[a-f0-9-]{8,36}$/u.test(id)

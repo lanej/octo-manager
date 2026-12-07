@@ -1001,7 +1001,7 @@ test("service shutdown is not reported as a provider refresh failure", async () 
   }
 });
 
-test("selected source comments include reconciled Octo posts without adding worker input", async () => {
+test("selected source comments include reconciled Publisher posts without adding worker input", async () => {
   const f = setup();
   let current = observation();
   const options = observerOptions(() => Promise.resolve(current));
@@ -1028,7 +1028,7 @@ test("selected source comments include reconciled Octo posts without adding work
         {
           id: "own",
           revision: "one",
-          author: "Octo",
+          author: "Publisher",
           body: ownBody,
           url: "https://github.com/owner/project/issues/1#own",
         },

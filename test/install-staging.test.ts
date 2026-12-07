@@ -69,10 +69,18 @@ async function installerFixture() {
   const definition = serviceDefinition(process.platform, input, uid);
   await mkdir(resolve(definition.file, ".."), { recursive: true });
   await writeFile(definition.file, definition.text, { mode: 0o600 });
-  await writeFile(launcher, "#!/bin/sh\n# octo-manager legacy fixture\n", {
+  await writeFile(launcher, `#!/bin/sh\nexec '${join(current, "build/octo-manager")}' "$@"\n`, {
     mode: 0o755,
   });
-  await writeFile(hooks, '{"hooks":{}}\n', { mode: 0o600 });
+  await writeFile(
+    hooks,
+    JSON.stringify({
+      hooks: {
+        SessionStart: [{ hooks: [{ type: "command", command: `'${launcher}' codex-hook --state '${state}'` }] }],
+      },
+    }),
+    { mode: 0o600 },
+  );
   await writeFile(config, '{"endpoints":{}}\n', { mode: 0o600 });
   await symlink(legacy, current);
   for (const name of ["package.json", "bun.lock"]) await copyFile(resolve(name), join(source, name));
@@ -301,6 +309,25 @@ test("installer preserves legacy consumers and reports partial promotion after a
     expect(failed["promotion_state"]).toBe("partial");
     expect(await Promise.all(paths.map((path) => readFile(path, "utf8")))).toEqual(contents);
     expect(partial.stderr).toContain("install-backups");
+    await rm(join(state, "install-backups"));
+    const publisher = resolve(launcher, "../publisher");
+    const unrelated = `#!/bin/sh\n# '${join(current, "dist/cli.js")}'\nexec other-publisher "$@"\n`;
+    await writeFile(publisher, unrelated, { mode: 0o755 });
+    const protectedLauncher = await install("--no-start");
+    expect(protectedLauncher.status).toBe(1);
+    expect(protectedLauncher.stderr).toContain("unrecognized launcher");
+    expect(await readFile(publisher, "utf8")).toBe(unrelated);
+    await rm(publisher);
+    const upgraded = await install("--no-start");
+    assert.equal(upgraded.status, 0, upgraded.stderr);
+    const legacyHelp = Bun.spawnSync([launcher, "--help"], { env: { ...process.env } });
+    const publisherHelp = Bun.spawnSync([publisher, "--help"], { env: { ...process.env } });
+    expect(publisherHelp.exitCode).toBe(0);
+    expect(legacyHelp.stdout.toString()).toBe(publisherHelp.stdout.toString());
+    expect(publisherHelp.stdout.toString()).toContain("Usage: publisher");
+    const hooksText = await readFile(hooks, "utf8");
+    expect(hooksText.match(/codex-hook --state/gu)).toHaveLength(3);
+    expect(hooksText).toContain(`'${launcher}' codex-hook`);
   } finally {
     if (server.listening)
       await new Promise<void>((done, reject) => {

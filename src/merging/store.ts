@@ -428,7 +428,7 @@ export class MergeStore {
     this.saveEntry(next);
     this.event("merge_entry_updated", `${state}: ${next.detail}`, entry.prId);
     const pr = this.tracking.pr(entry.prId);
-    const body = `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${next.detail}\nMerge chain: ${shortId(entry.chainId)} · Entry: ${shortId(entry.id)}\nInspect: \`octo-manager chain show ${shortId(entry.chainId)}\``;
+    const body = `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${next.detail}\nMerge chain: ${shortId(entry.chainId)} · Entry: ${shortId(entry.id)}\nInspect: \`publisher chain show ${shortId(entry.chainId)}\``;
     this.notice(
       pr,
       "entry",
@@ -438,6 +438,7 @@ export class MergeStore {
       [EntryState.WaitingOwner, EntryState.Blocked, EntryState.Uncertain, EntryState.Merged].includes(state) &&
         (state === EntryState.Merged || this.chain(entry.chainId).state === ChainState.Active),
     );
+    if (state === EntryState.Cancelled) this.noticeObservedMerge(pr);
     return next;
   }
 
@@ -701,7 +702,7 @@ export class MergeStore {
             "entry",
             entry.id,
             String(next.version),
-            `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${entry.detail}\nMerge chain: ${shortId(chain.id)}\nInspect: \`octo-manager chain show ${shortId(chain.id)}\``,
+            `[PR #${new URL(pr.url).pathname.split("/").at(-1) ?? ""}](${pr.url}) · ${entry.detail}\nMerge chain: ${shortId(chain.id)}\nInspect: \`publisher chain show ${shortId(chain.id)}\``,
             [EntryState.WaitingOwner, EntryState.Blocked, EntryState.Uncertain].includes(entry.state),
           );
         }
@@ -877,7 +878,7 @@ export class MergeStore {
         throw new ReadinessPreconditionError("PR tracking is disabled; enroll this PR before marking ready");
       if (!observation || observation.headSha !== head)
         throw new ReadinessPreconditionError(
-          `Readiness head ${head} does not match observed head ${observation?.headSha ?? "unavailable"}; run \`octo-manager pr refresh ${pr.url}\` and wait until the observed head matches before marking ready`,
+          `Readiness head ${head} does not match observed head ${observation?.headSha ?? "unavailable"}; run \`publisher pr refresh ${pr.url}\` and wait until the observed head matches before marking ready`,
         );
       const pending = pendingReviewReason(observation);
       if (pending !== undefined) throw new ReadinessPreconditionError(pending);
@@ -1093,6 +1094,17 @@ export class MergeStore {
     });
   }
 
+  noticeObservedMerge(pr: TrackedPR): void {
+    if (!pr.enabled || pr.observation?.lifecycle !== "merged") return;
+    const subjectId = `pr-merged:${pr.id}`;
+    this.transaction(() => {
+      if (this.entries(pr.id).some((entry) => entry.state !== EntryState.Cancelled)) return;
+      if (this.db.prepare("SELECT 1 FROM merge_notices WHERE subject_kind='entry' AND subject_id=?").get(subjectId))
+        return;
+      this.notice(pr, "entry", subjectId, "1", "", true);
+    });
+  }
+
   notice(
     pr: TrackedPR,
     kind: "reference" | "entry",
@@ -1129,16 +1141,23 @@ export class MergeStore {
           role: participant.agentId === pr.ownerAgentId ? "owner" : "observer",
           assessment: "not_required",
         };
-        notice.subject = {
-          kind:
-            kind === "entry"
-              ? subjectId.startsWith("ready:")
-                ? NoticeSubjectKind.Action
-                : NoticeSubjectKind.MergeEntry
-              : NoticeSubjectKind.Reference,
-          id: subjectId.startsWith("ready:") ? subjectId.slice(6) : subjectId,
-        };
-        const entry = kind === "entry" ? this.entries(pr.id).find((value) => value.id === subjectId) : undefined;
+        if (subjectId.startsWith("pr-merged:")) {
+          notice.mergeState = EntryState.Merged;
+          if (pr.observation) notice.head = pr.observation.headSha;
+        } else
+          notice.subject = {
+            kind:
+              kind === "entry"
+                ? subjectId.startsWith("ready:")
+                  ? NoticeSubjectKind.Action
+                  : NoticeSubjectKind.MergeEntry
+                : NoticeSubjectKind.Reference,
+            id: subjectId.startsWith("ready:") ? subjectId.slice(6) : subjectId,
+          };
+        const entry =
+          notice.subject?.kind === NoticeSubjectKind.MergeEntry
+            ? this.entries(pr.id).find((value) => value.id === subjectId)
+            : undefined;
         if (entry) {
           notice.mergeState = entry.state;
           if (entry.state === EntryState.Merged) {

@@ -114,7 +114,7 @@ try {
       process.platform === "linux"
         ? await command(["systemctl", "--user", "cat", "octo-manager.service"], env)
         : await command(["/bin/launchctl", "print", `gui/${String(process.getuid?.())}/com.lanej.octo-manager`], env);
-    assert(preflight.code !== 0, "Preserve the existing Octo user service; acceptance requires a disposable user");
+    assert(preflight.code !== 0, "Preserve the existing Publisher user service; acceptance requires a disposable user");
   }
   await mkdir(codex, { recursive: true });
   const hooks = join(codex, "hooks.json");
@@ -136,7 +136,7 @@ try {
     if (!(error instanceof Error) || !("code" in error) || error.code !== "ENOENT") throw error;
   }
   assert(!privateRuntime, "Installer copied a private Bun runtime");
-  const launcher = join(home, ".local/bin/octo-manager");
+  const launcher = join(home, ".local/bin/publisher");
   const help = await command([launcher, "--help"], env);
   assert(help.code === 0, `Shared-runtime launcher failed: ${help.stderr}`);
   const missing = await command([launcher, "--help"], {

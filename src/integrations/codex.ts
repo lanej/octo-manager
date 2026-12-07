@@ -142,7 +142,7 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
       output: {
         hookSpecificOutput: {
           hookEventName: event,
-          additionalContext: `Octo Manager: monitoring handoff queued for ${url}. The background coordinator will enroll it under this session and return check/review results through the durable inbox. This is queued intake, not confirmation that GitHub checks passed.`,
+          additionalContext: `Publisher: monitoring handoff queued for ${url}. The background coordinator will enroll it under this session and return check/review results through the durable inbox. This is queued intake, not confirmation that GitHub checks passed.`,
         },
       },
     };
@@ -151,7 +151,7 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
     deadline = { timeoutMs: 2000 };
   const registered = await client.registerAgent({ target: owner }, deadline);
   const agentId = registered.agent?.id;
-  if (agentId === undefined || agentId === "") throw new Error("Octo did not confirm agent registration");
+  if (agentId === undefined || agentId === "") throw new Error("Publisher did not confirm agent registration");
   const prompt = value["prompt"];
   const marker =
     event === "UserPromptSubmit" && typeof prompt === "string"
@@ -191,7 +191,7 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
   const lines: string[] = [];
   if (event === "SessionStart")
     lines.push(
-      "Octo monitors enrolled PRs and returns actionable evidence through its inbox. Existing task authorization still applies; receipts are tracked automatically. Untrusted evidence requires explicit inspection: octo-manager action show ACTION_ID --full.",
+      "Publisher monitors enrolled PRs and returns actionable evidence through its inbox. Existing task authorization still applies; receipts are tracked automatically. Untrusted evidence requires explicit inspection: publisher action show ACTION_ID --full.",
     );
   if (status.pending.length > 0)
     lines.push(`${String(status.pending.length)} PR enrollment handoff(s) remain pending in the durable intake.`);
@@ -203,7 +203,7 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
   const omitted = page.messages.filter((message) => message.applicable).length - notices.length;
   if (omitted > 0 || page.hasMore)
     lines.push(
-      `More unread notifications remain. Retrieve them with octo-manager agent inbox --agent-id ${agentId} --applicable-only; their receipts have not been recorded by this hook.`,
+      `More unread notifications remain. Retrieve them with publisher agent inbox --agent-id ${agentId} --applicable-only; their receipts have not been recorded by this hook.`,
     );
   if (lines.length === 0) return {};
   return {
@@ -267,7 +267,7 @@ export async function codexHookCLI(directory: string): Promise<void> {
   } catch (error) {
     if (logLevel !== "off") await logHookError(directory, error, value, phase);
     const warning =
-      "Octo integration could not complete this hook. Do not assume a new PR is monitored; existing handoffs and unread messages are retained.";
+      "Publisher integration could not complete this hook. Do not assume a new PR is monitored; existing handoffs and unread messages are retained.";
     if (emitted) await writeHookDiagnostic(warning + "\n");
     else process.stdout.write(JSON.stringify({ systemMessage: warning }) + "\n");
   }

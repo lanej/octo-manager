@@ -20,6 +20,6 @@ export const bunRequirement = manifest.engines.bun;
 export function requireBun(version: string | undefined): void {
   if (version === undefined || !Bun.semver.satisfies(version, bunRequirement))
     throw new Error(
-      `Octo Manager requires Bun ${bunRequirement} on PATH; found ${version ?? "no Bun runtime"}. Install or upgrade Bun in the environment.`,
+      `Publisher requires Bun ${bunRequirement} on PATH; found ${version ?? "no Bun runtime"}. Install or upgrade Bun in the environment.`,
     );
 }
