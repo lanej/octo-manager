@@ -4,6 +4,7 @@ import { githubReads } from "../github/reads.js";
 import { checked } from "../merging/contracts.js";
 import type { IssueTracker } from "../issues/ports.js";
 import type { IssueReference, IssueComment } from "../issues/contracts.js";
+import { parseGitHubIssue } from "../github/issue-identity.js";
 
 const item = Type.Object({
   id: Type.Number(),
@@ -34,12 +35,11 @@ export class GitHubIssueTracker implements IssueTracker {
   constructor(private reads: Pick<typeof githubReads, "read" | "post" | "patch"> = githubReads) {}
 
   identify(url: string): IssueReference {
-    const match = /^https:\/\/github.com\/([\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)\/?$/u.exec(url);
-    if (match?.[1] == null || match[2] == null) throw new Error("Expected a github.com issue URL");
+    const { owner, repository, issue } = parseGitHubIssue(url);
     return {
       provider: this.provider,
-      project: match[1],
-      externalId: match[2],
+      project: `${owner}/${repository}`,
+      externalId: issue,
       url: url.replace(/\/$/u, ""),
     };
   }

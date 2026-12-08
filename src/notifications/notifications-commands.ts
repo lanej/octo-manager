@@ -5,8 +5,8 @@ export const commands: CommandSpec[] = [
     path: "read <id>",
     route: "read",
     capability: "notifications",
-    description: "Read untrusted evidence and record delivery",
-    options: ["--agent-id <id>", "--thread-id <id>", "--harness <name>", "--endpoint <name>"],
+    description: "Read untrusted evidence for a GitHub PR or issue URL, or an existing receipt ID",
+    options: ["--after <sequence>", "--agent-id <id>", "--thread-id <id>", "--harness <name>", "--endpoint <name>"],
   },
   {
     path: "messages inspect <id>",

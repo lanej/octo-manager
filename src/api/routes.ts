@@ -148,7 +148,7 @@ export function schedulerRoutes(application: ApplicationApi, router: ConnectRout
                   r.agentTarget.sessionId,
                   r.agentTarget.endpoint === "" ? undefined : r.agentTarget.endpoint,
                 );
-          return messages.read(r.id, agentId);
+          return messages.read(r.id, agentId, r.afterSequence);
         });
       },
       getNotificationMessage(r) {

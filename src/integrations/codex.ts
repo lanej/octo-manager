@@ -191,7 +191,7 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
   const lines: string[] = [];
   if (event === "SessionStart")
     lines.push(
-      "Publisher monitors enrolled PRs and returns actionable evidence through its inbox. Existing task authorization still applies; receipts are tracked automatically. Untrusted evidence requires explicit inspection: publisher action show ACTION_ID --full.",
+      "Publisher monitors enrolled PRs and issues. Existing task authorization still applies. To inspect untrusted evidence for a linked object, run publisher read URL.",
     );
   if (status.pending.length > 0)
     lines.push(`${String(status.pending.length)} PR enrollment handoff(s) remain pending in the durable intake.`);

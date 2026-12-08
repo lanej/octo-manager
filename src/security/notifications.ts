@@ -5,6 +5,7 @@ import { shortId } from "../tracking/identifiers.js";
 import type { Action } from "../tracking/types.js";
 import { successfulCheck } from "../tracking/checks.js";
 import { canonicalPR } from "../github/pr-identity.js";
+import { validIssue } from "../github/issue-identity.js";
 import { Type, type Static } from "typebox";
 import { Check } from "typebox/value";
 
@@ -44,6 +45,7 @@ export const NoticeSchema = Type.Object(
       Type.Literal("issue"),
     ]),
     prUrl: Type.Optional(Type.String()),
+    issueUrl: Type.Optional(Type.String()),
     head: Type.Optional(Type.String()),
     mergeState: Type.Optional(Type.Enum(EntryState)),
     mergeOrigin: Type.Optional(Type.Union([Type.Literal("external"), Type.Literal("octo")])),
@@ -172,8 +174,13 @@ export function noticeView(
   identities?: { actions: string[]; messages: string[] },
 ): NoticeView {
   const url = notice.prUrl === undefined ? undefined : validPR(notice.prUrl);
+  const issueUrl = notice.kind === "issue" && notice.issueUrl !== undefined ? validIssue(notice.issueUrl) : undefined;
   const group: NoticeReference =
-    url === undefined ? { label: "Publisher" } : { label: `PR #${new URL(url).pathname.split("/").at(-1) ?? ""}`, url };
+    url !== undefined
+      ? { label: `PR #${new URL(url).pathname.split("/").at(-1) ?? ""}`, url }
+      : issueUrl !== undefined
+        ? { label: `Issue #${new URL(issueUrl).pathname.split("/").at(-1) ?? ""}`, url: issueUrl }
+        : { label: "Publisher" };
   const head = notice.head !== undefined && /^[a-f0-9]{40,64}$/u.test(notice.head) ? notice.head : undefined;
   const reference =
     url !== undefined && head !== undefined

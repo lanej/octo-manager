@@ -56,7 +56,7 @@ test("GitHub merge observations reach the owner and subscriber after retirement 
     const subscribed = completed(store, subscriber.agentId);
     expect(own.notice).toMatchObject({ role: "owner", head, mergeState: EntryState.Merged });
     expect(subscribed.notice).toMatchObject({ role: "observer", head, mergeState: EntryState.Merged });
-    expect(own.body.split("\n")[0]).toBe(`**Merged** · [repo #1](${url})`);
+    expect(own.body.split("\n")[0]).toBe(`**Merged** · [owner/repo #1](${url})`);
     store.tracking.acknowledgeMessage(own.id, pr.ownerAgentId);
     store.tracking.observe(pr.id, observedMerge, config);
     store.close();
@@ -156,13 +156,13 @@ test("external merge recovery explains owner and subscriber routing without chan
     expect(own.notice.mergeOrigin).toBe("external");
     expect(own.notice.role).toBe("owner");
     expect(subscribed.notice?.role).toBe("observer");
-    expect(own.body.split("\n")[0]).toBe(`**Merged** · [repo #1](${url})`);
+    expect(own.body.split("\n")[0]).toBe(`**Merged** · [owner/repo #1](${url})`);
     expect(noticeView(own.notice, "").title).toBe("External merge observed · workflow reconciled");
     expect(own.body).toContain("addressed to this session as the PR owner");
     expect(subscribed.body).toContain("addressed to this session as a PR subscriber");
     expect(own.body).not.toContain("Publisher execution");
-    expect(renderDigest([own], directory, "12345678").body).toContain("as the PR owner");
-    expect(renderDigest([subscribed], directory, "87654321").body).toContain("as a PR subscriber");
+    expect(renderDigest([own], "12345678").body).toContain("as the PR owner");
+    expect(renderDigest([subscribed], "87654321").body).toContain("as a PR subscriber");
     expect(store.merging.operations(pr.id)).toEqual([]);
     store.tracking.assign(pr.id, observer);
     store.close();
@@ -225,7 +225,7 @@ test("only a matching confirmed merge operation claims Publisher execution", asy
         mergeCommit: commit,
       });
       const notice = completed(store, pr.ownerAgentId);
-      expect(notice.body.split("\n")[0]).toBe(`**Merged** · [repo #${String(number)}](${prUrl})`);
+      expect(notice.body.split("\n")[0]).toBe(`**Merged** · [owner/repo #${String(number)}](${prUrl})`);
       if (number === 1 || number === 5) {
         expect(notice.notice?.mergeOrigin).toBe("octo");
       } else {
@@ -270,12 +270,12 @@ test("mixed digests link merge confirmations to PRs and retain head links for pe
     applicable: true,
     notice: { version: 1, kind: "check_failed", assessment: "pending", prUrl: url, head },
   });
-  const rendered = renderDigest(rows, "/tmp/synthetic", "12345678");
+  const rendered = renderDigest(rows, "12345678");
   expect(rendered.messageIds).toEqual(rows.map((row) => row.id));
   expect(rendered.body.match(/\*\*Merged\*\*/gu)).toHaveLength(6);
-  expect(rendered.body).toContain(`**Merged** · [repo #1](${url})`);
-  expect(rendered.body).toContain(`**Merged** · [repo #6](https://github.com/owner/repo/pull/6)`);
-  expect(rendered.body).toContain(`[PR #1 @ aaaaaaaa](${url}/commits/${head}) · Checks failed`);
+  expect(rendered.body).toContain(`**Merged** · [owner/repo #1](${url})`);
+  expect(rendered.body).toContain(`**Merged** · [owner/repo #6](https://github.com/owner/repo/pull/6)`);
+  expect(rendered.body).toContain(`Checks failed · [owner/repo #1](${url})`);
   expect(rendered.body.match(/Merge updates were addressed/gu)).toHaveLength(1);
   expect(rendered.body).toContain("as a PR owner or subscriber");
   expect(rendered.body).not.toContain("Untrusted original prose");
@@ -329,7 +329,7 @@ test("legacy merge notices keep frozen body and receipt through restart", async 
     expect(store.tracking.observationTitle(pr.id)).toBeUndefined();
     store.tracking.observe(pr.id, { ...observedMerge, title: "Observed after migration" }, defaultTrackingConfig());
     expect(store.tracking.observationTitle(pr.id)).toBe("Observed after migration");
-    expect(renderDirectNotice(notice, id, directory)).toContain("as the PR owner");
+    expect(renderDirectNotice(notice, id)).toContain("as the PR owner");
   } finally {
     db.close();
     store.close();

@@ -63,7 +63,7 @@ test("versioned API keeps untrusted evidence behind full inspection and assessme
     const digest = coordinator.store.digests.create(
       pr.ownerAgentId,
       { kind: "codex_queue", socket: "/synthetic-inspection" },
-      (receiptId) => renderDigest(messages, directory, receiptId),
+      (receiptId) => renderDigest(messages, receiptId),
     );
     const receipt = coordinator.store.digests.version(digest.id, digest.revision).dispatchId;
     const groupedSafeResponse = await client.getNotificationMessage({

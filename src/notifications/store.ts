@@ -166,6 +166,29 @@ export class DigestStore {
     return !row ? undefined : digest(JSON.parse(String(row["data"])));
   }
 
+  mergeOffers(agentId: string, memberIds: string[]): { version: DigestRevision; received: boolean }[] {
+    if (memberIds.length === 0) return [];
+    return this.statement(
+      `SELECT DISTINCT r.rowid, r.data, p.revision IS NOT NULL AS received
+       FROM json_each(?) selected
+       JOIN agent_digest_members m ON m.message_id=selected.value
+       JOIN agent_digest_revisions r ON r.digest_id=m.digest_id AND r.revision=m.revision
+       JOIN agent_digests d ON d.id=r.digest_id
+       LEFT JOIN agent_digest_receipts p ON p.digest_id=r.digest_id AND p.revision=r.revision
+       WHERE d.agent_id=? AND json_type(r.data,'$.mergeTarget')='object'
+         AND (p.revision IS NOT NULL OR (
+           r.revision=json_extract(d.data,'$.revision')
+           AND d.state NOT IN ('received','cancelled')
+         ))
+       ORDER BY r.rowid DESC`,
+    )
+      .all(JSON.stringify(memberIds), agentId)
+      .map((row) => ({
+        version: revision(JSON.parse(String(row["data"]))),
+        received: row["received"] === 1,
+      }));
+  }
+
   coveredMessageIds(agentId: string): Set<string> {
     return new Set(
       this.statement(

@@ -348,12 +348,12 @@ test("native PR attachment survives offline intake, preserves ownership and reco
     const incoming = store.inbox.list(pr.ownerAgentId).messages[0];
     assert(incoming !== undefined);
     assert.equal(incoming.body.split("\n").length, 2);
-    assert(incoming.body.includes(`publisher read ${shortId(incoming.id)} --state `));
+    assert(incoming.body.includes(`<!-- publisher-receipt:${incoming.id} -->`));
     const altered = await hook(directory, {
       session_id: "owner",
       cwd: "/work/feature",
       hook_event_name: "UserPromptSubmit",
-      prompt: incoming.body + " changed",
+      prompt: "Changed notice\n" + incoming.body,
     });
     assert(altered.includes("systemMessage"));
     assert.equal(store.inbox.get(incoming.id)?.acknowledgedAt, undefined);
