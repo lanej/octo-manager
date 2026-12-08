@@ -39,6 +39,16 @@ export const shapes: Record<string, Shape> = {
         "required": true
       },
       {
+        "key": "durationMs",
+        "type": "int64",
+        "required": false
+      },
+      {
+        "key": "errorOutput",
+        "type": "string",
+        "required": false
+      },
+      {
         "key": "url",
         "type": "string",
         "required": true
@@ -124,6 +134,16 @@ export const shapes: Record<string, Shape> = {
         "key": "at",
         "type": "int64",
         "required": true
+      },
+      {
+        "key": "durationMs",
+        "type": "int64",
+        "required": false
+      },
+      {
+        "key": "errorOutput",
+        "type": "string",
+        "required": false
       },
       {
         "key": "url",
@@ -230,6 +250,16 @@ export const shapes: Record<string, Shape> = {
         "key": "at",
         "type": "int64",
         "required": true
+      },
+      {
+        "key": "durationMs",
+        "type": "int64",
+        "required": false
+      },
+      {
+        "key": "errorOutput",
+        "type": "string",
+        "required": false
       },
       {
         "key": "url",

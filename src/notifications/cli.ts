@@ -12,6 +12,7 @@ import {
 import { printResult } from "../cli/output.js";
 import { shortId } from "../tracking/identifiers.js";
 import { receiptOutput, agentReceiptOutput } from "./receipt-output.js";
+import { receiptCommand, quoteReceiptArgument } from "./render.js";
 import { readOutput } from "./read-output.js";
 import { resolve, join } from "node:path";
 import { homedir } from "node:os";
@@ -54,7 +55,19 @@ export async function notificationsCLI(parsed: ReturnType<typeof parseCommand>):
         ...(after === undefined ? {} : { afterSequence: BigInt(after) }),
       });
       if (response.message === undefined) throw new Error("Missing message read result");
-      printResult({ ...parsed, output: { ...parsed.output, full: true } }, readOutput(response, parsed.output.agent));
+      let mergeCommand: string | undefined;
+      const receiptId = response.objectUrl === undefined ? response.message.id : response.mergeReceiptId;
+      if (response.readyOffer !== undefined && receiptId !== undefined) {
+        const options = ["agent-id", "harness", "endpoint", "thread-id"].flatMap((key) => {
+          const value = values[key];
+          return typeof value === "string" ? [`--${key}`, quoteReceiptArgument(value)] : [];
+        });
+        mergeCommand = [receiptCommand("merge", receiptId, directory), ...options].join(" ");
+      }
+      printResult(
+        { ...parsed, output: { ...parsed.output, full: true } },
+        readOutput(response, parsed.output.agent, mergeCommand),
+      );
       return true;
     }
     if (command === "merge") {

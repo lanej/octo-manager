@@ -1,7 +1,9 @@
 import { canonicalPR } from "../github/pr-identity.js";
 import { PRLifecycle, pendingReview, prLifecycle } from "./states.js";
 import { commentFeedback, feedbackRevision, reviewObservation } from "./feedback.js";
+import { checkOutputExcerpt } from "./excerpts.js";
 import {
+  checkDurationMs,
   checkRunObservation,
   workflowObservation,
   checkReplaces,
@@ -116,13 +118,18 @@ async function reconcileCheck(
       (raw["conclusion"] !== null && typeof raw["conclusion"] !== "string")
     )
       return undefined;
-    return {
+    const reconciled = {
       ...check,
       workflowRunId: runId,
       workflowRunAttempt: raw["run_attempt"],
       status: raw["status"],
       conclusion: raw["conclusion"] ?? "",
     };
+    const durationMs = checkDurationMs(raw);
+    if (durationMs !== undefined) reconciled.durationMs = durationMs;
+    else if (reconciled.status !== "completed") delete reconciled.durationMs;
+    if (reconciled.status !== "completed" || reconciled.conclusion !== check.conclusion) delete reconciled.errorOutput;
+    return reconciled;
   } catch (error) {
     if (error instanceof GitHubRateLimitError || error instanceof GitHubRequestCancelledError) throw error;
     if (signal?.aborted === true) throw error;
@@ -184,6 +191,10 @@ export async function readObservation(
         )
           throw new Error("Invalid GitHub commit status");
         const at = Date.parse(typeof value["created_at"] === "string" ? value["created_at"] : "");
+        const errorOutput =
+          value["state"] === "failure" || value["state"] === "error"
+            ? checkOutputExcerpt({ summary: value["description"] })
+            : undefined;
         return {
           id: `status:${String(value["id"])}`,
           key: `status:${value["context"]}`,
@@ -191,6 +202,7 @@ export async function readObservation(
           headSha: pr.head.sha,
           status: value["state"],
           conclusion: value["state"],
+          ...(errorOutput === undefined ? {} : { errorOutput }),
           at: Number.isFinite(at) ? at : 0,
           url: typeof value["target_url"] === "string" ? value["target_url"] : url,
         };

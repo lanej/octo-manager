@@ -102,6 +102,8 @@ message NotificationItem {
   optional string untrusted_body = 20;
   // The latest observed GitHub title, available only when explicitly inspecting merge evidence.
   optional string untrusted_pr_title = 21;
+  // Canonical PR context for an applicable check item in an explicit read.
+  optional string pr_url = 22;
 }
 // NotificationMergeItem identifies an existing merge entry and its current state.
 message NotificationMergeItem {
@@ -190,6 +192,13 @@ message NotificationReadInstructions {
   repeated string item_ids = 1;
   string instructions = 2;
 }
+// NotificationReadyOffer identifies an owner merge option confirmed by the coordinator's last eligibility check.
+message NotificationReadyOffer {
+  string pr_url = 1;
+  string head = 2;
+  DomainReceiptTargetMethod method = 3;
+  int64 checked_at_ms = 4;
+}
 // ReadNotificationMessageResponse returns all evidence without accepting, resolving or merging work.
 message ReadNotificationMessageResponse {
   NotificationMessage message = 1;
@@ -203,4 +212,6 @@ message ReadNotificationMessageResponse {
   optional string merge_receipt_id = 6;
   // Additional applicable items follow the covered sequence.
   bool has_more = 7;
+  // Current verified merge facts for the frozen offer.
+  NotificationReadyOffer ready_offer = 8;
 }

@@ -44,6 +44,21 @@ export const AssessmentSchema = Type.Object(
     id: Type.String(),
     input: InputSchema,
     fingerprint: Type.String(),
+    failure: Type.Optional(
+      Type.Object(
+        {
+          checkId: Type.String({ pattern: "^run:[1-9][0-9]*$" }),
+          headSha: Type.String({ pattern: "^[a-f0-9]{40}([a-f0-9]{24})?$" }),
+          excerpt: Type.String({ minLength: 1, maxLength: 480 }),
+          source: Type.Optional(Type.Union([Type.Literal("job_log"), Type.Literal("check_annotation")])),
+          path: Type.Optional(Type.String({ minLength: 1, maxLength: 512 })),
+          line: Type.Optional(Type.Integer({ minimum: 1, maximum: 4294967295 })),
+          endLine: Type.Optional(Type.Integer({ minimum: 1, maximum: 4294967295 })),
+          step: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+        },
+        { additionalProperties: false },
+      ),
+    ),
     state: StateSchema,
     model: Type.String(),
     createdAt: Type.Integer(),

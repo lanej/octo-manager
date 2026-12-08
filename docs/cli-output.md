@@ -1,6 +1,6 @@
 # CLI output for agents
 
-Agent mode returns a command-specific subset of ordinary JSON, retaining its object or array shape. It removes bookkeeping and historical payloads while preserving actionable fields and complete result pages. It adds no success envelope, recovery command, or omission counters.
+Agent mode returns command-specific JSON. It removes bookkeeping and historical payloads while preserving actionable fields and complete result pages. It adds no success envelope, recovery command, or omission counters.
 
 | Selection | Behavior |
 | --- | --- |
@@ -20,7 +20,18 @@ Use the same read-only command with `--full` when omitted evidence is needed, pr
 
 Agent failures write one JSON object to stderr and exit nonzero, leaving stdout empty: `{"error":{"message":"…","code":"…","fix":"…"}}`. Codes and fixes appear only when available. Diagnostics are not shortened. Publication validation includes every finding in the error message. Non-agent output and diagnostics retain their ordinary contracts.
 
-`read ID` retrieves evidence and records delivery for every frozen member. Its agent response strips bookkeeping, profiles, assessment history and duplicated serialized evidence while preserving complete findings, conclusions, applicability, receipts, evidence warnings and separately scoped operator instructions. Use `message ID --full` for complete read-only inspection. Receipt does not accept work, resolve findings or authorize merging.
+`read URL` retrieves current evidence scoped to the PR or issue. `read ID` retrieves evidence and records delivery for every frozen member. In agent mode, a single applicable check-results item with a current Ready offer returns a flat object when the check head matches the offered head, the CLI recognizes the merge method and the item has no attached assessment. Read `status` (`"ready"`), `summary`, `prUrl`, `head`, `checkedAtMs` and `checks` directly. Each check has one row. `duration` gives its measured runtime in compact units such as `125ms`, `31.5s` or `2m 46s`. A measured zero appears as `0s`. Missing timing leaves the field absent. Jobs can overlap, so the sum of their durations can exceed elapsed time. `method` and `mergeCommand` describe the available merge. `receiptId`, `itemId` and the acknowledgment timestamp `acknowledgedAtMs` identify delivery. `instructions` retain their item scope, and `evidenceWarning` identifies producer content as untrusted.
+
+A single applicable failed-check item returns `status: "failed"`, the head and `checks`. Each failing row includes its available URL and duration alongside `errorSource`. The CLI selects one diagnostic per execution. A specific error takes precedence over a generic exit-code message.
+
+| `errorSource` | Evidence in the check row |
+| --- | --- |
+| `job_log` | `errorOutput` from a verified failed or timed-out job step. `failedStep` identifies the step when the excerpt can be attributed to it. |
+| `check_annotation` | `errorOutput` from a failure-level annotation on that check run, with one repository-relative `location` when available, such as `src/config.ts`, `src/config.ts:18` or `src/config.ts:18-22`. If the entire annotation is a stack frame, Octo can include the preceding exception header when both timestamped lines occur within the failed step’s possible time window and the frame matches exactly and unambiguously. A matching stack frame that repeats the annotated location can be omitted from the displayed error. |
+| `check_output` | `errorOutput` from the check run’s own output or a legacy commit status description. This can be available before Octo finishes collecting logs or annotations. |
+| `unavailable` | The job link and conclusion remain available when no diagnostic was captured. |
+
+Mixed receipts keep their item structure. Failed items expose their check rows within the relevant member, alongside other findings, assessments and scoped instructions. Nested check rows use the same duration and location formats. Ordinary JSON and the typed API retain millisecond durations, separate annotation path and line fields, and the full captured error excerpt. Use `message ID --full` for complete read-only inspection. Receipt does not accept work, resolve findings or authorize merging.
 
 Compatibility digest receipts retain every returned member with complete identifiers in agent mode. Their non-agent presentation retains its existing bounded contract. Detailed receipt behavior is documented in [agent messages](agent-messages.md) and [agent digests](agent-digests.md).
 

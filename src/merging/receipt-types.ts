@@ -33,6 +33,7 @@ export type NoticeReadiness = Static<typeof NoticeReadinessSchema>;
 export interface MessagePresentation {
   status?: "ready" | "review_unavailable" | "blocked" | "feedback_assessment";
   defer?: boolean;
+  checkedAt?: number;
   instructions?: string;
   summary?: string;
   mergeTarget?: ReceiptTarget;

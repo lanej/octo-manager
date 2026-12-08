@@ -12,6 +12,8 @@ message DomainCheckRecord {
   optional string status = 5;
   optional string conclusion = 6;
   optional int64 at = 7;
+  optional int64 duration_ms = 15;
+  optional string error_output = 16;
   optional string url = 8;
   optional int64 workflow_run_id = 13;
   optional int64 workflow_run_attempt = 14;
@@ -33,6 +35,8 @@ message DomainCheckEvidenceVariant1ValueItem {
   optional string status = 5;
   optional string conclusion = 6;
   optional int64 at = 7;
+  optional int64 duration_ms = 15;
+  optional string error_output = 16;
   optional string url = 8;
   optional int64 workflow_run_id = 13;
   optional int64 workflow_run_attempt = 14;
@@ -63,6 +67,8 @@ message DomainCheckEvidenceVariant2ValueItem {
   optional string status = 5;
   optional string conclusion = 6;
   optional int64 at = 7;
+  optional int64 duration_ms = 15;
+  optional string error_output = 16;
   optional string url = 8;
   optional int64 workflow_run_id = 13;
   optional int64 workflow_run_attempt = 14;

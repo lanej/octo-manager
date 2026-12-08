@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Store } from "../src/coordinator/store.js";
 import { defaultTrackingConfig } from "../src/tracking/config.js";
-import { TrackingService } from "../src/tracking/service.js";
+import { readFailureEvidence } from "../src/tracking/messages.js";
+import { TrackingService, type TrackingOptions } from "../src/tracking/service.js";
 import { AssessmentService, boundedInput } from "../src/assessments/service.js";
 import { assessmentRunner } from "../src/assessments/runner.js";
 import { wireAssessment } from "../src/assessments/rpc.js";
@@ -18,6 +19,7 @@ import { inboxRoutes } from "../src/tracking/inbox-rpc.js";
 import { wireAction } from "../src/tracking/rpc.js";
 import { create } from "@bufbuild/protobuf";
 import {
+  FailureEvidenceSource,
   ListAgentMessagesRequestSchema,
   AcknowledgeMessageRequestSchema,
 } from "../src/gen/octomanager/v2/tracking_pb.js";
@@ -51,7 +53,10 @@ const observation: ObservationInput = {
   },
 };
 
-async function fixture() {
+async function fixture(
+  initial = observation,
+  failureExcerpt: TrackingOptions["failureExcerpt"] = () => Promise.resolve(undefined),
+) {
   const directory = await mkdtemp(join(tmpdir(), "octo-security-"));
   const store = new Store(directory),
     config = defaultTrackingConfig();
@@ -60,12 +65,12 @@ async function fixture() {
     endpoint: "local",
     sessionId: "synthetic-security-test",
   });
-  store.tracking.observe(pr.id, observation, config);
+  store.tracking.observe(pr.id, initial, config);
   const action = store.tracking.actions()[0];
   if (action === undefined) throw new Error("Expected feedback action");
   const tracking = new TrackingService(store.tracking, config, Date.now, {
-    read: () => Promise.resolve(observation),
-    failureExcerpt: () => Promise.resolve(undefined),
+    read: () => Promise.resolve(initial),
+    failureExcerpt,
     connect: () => ({
       prepare: () => Promise.resolve({ busy: false }),
       send: () => Promise.resolve({ turnId: "synthetic" }),
@@ -124,6 +129,111 @@ test("external content and malicious assessor output never enter automatic notif
     await f.close();
   }
 });
+test.each(["job_log", "check_annotation"] as const)(
+  "explicit assessment inspection preserves %s provenance separately from model analysis",
+  async (source) => {
+    const check = {
+      id: "run:10",
+      key: "ubuntu",
+      name: "Ubuntu",
+      headSha: head,
+      conclusion: "failure",
+      status: "completed",
+      at: 1,
+      url: "https://github.com/owner/repo/actions/runs/20/job/30",
+    };
+    const diagnostic = "Error: missing installer";
+    const f = await fixture(
+      {
+        ...observation,
+        feedback: { state: "complete", value: [] },
+        checks: { state: "complete", value: [check] },
+        workflows: { state: "complete", value: [] },
+      },
+      (action, prUrl, signal) =>
+        readFailureEvidence(action, prUrl, signal, {
+          read: (path) => {
+            if (path.includes("/annotations?"))
+              return Promise.resolve([
+                {
+                  annotation_level: "failure",
+                  message: diagnostic,
+                  path: "scripts/install.ts",
+                  start_line: 181,
+                  end_line: 185,
+                },
+              ]);
+            return Promise.resolve({
+              id: 30,
+              run_id: 20,
+              head_sha: head,
+              name: check.name,
+              check_run_url: "https://api.github.com/repos/owner/repo/check-runs/10",
+              steps: [
+                {
+                  name: "Install",
+                  conclusion: "failure",
+                  started_at: "2026-12-05T00:00:00Z",
+                  completed_at: "2026-12-05T00:00:10Z",
+                },
+              ],
+            });
+          },
+          raw: () =>
+            Promise.resolve({
+              status: 200,
+              headers: new Map<string, string>(),
+              body: source === "job_log" ? `2026-12-05T00:00:05Z ${diagnostic}` : "",
+            }),
+        }),
+    );
+    const service = new AssessmentService(f.store.assessments, f.tracking, "synthetic", () =>
+      Promise.resolve({ disposition: "insufficient_context", analysis: attack }),
+    );
+    try {
+      await service.tick();
+      const item = f.store.assessments.list().find((a) => a.state === "completed");
+      if (!item?.failure) throw new Error("Missing verified evidence");
+      const full = wireAssessment(item, true);
+      expect(full.failedCheckId).toBe(check.id);
+      expect(full.untrustedFailureExcerpt).toBe(diagnostic);
+      expect(full.untrustedAnalysis).toBe(attack);
+      if (source === "job_log") {
+        expect(full.failureSource).toBe(FailureEvidenceSource.JOB_LOG);
+        expect(full.untrustedFailedStep).toBe("Install");
+        const oldLog = { ...item.failure };
+        delete oldLog.source;
+        expect(wireAssessment({ ...item, failure: oldLog }, true).failureSource).toBe(FailureEvidenceSource.JOB_LOG);
+      } else {
+        expect(full.failureSource).toBe(FailureEvidenceSource.CHECK_ANNOTATION);
+        expect(full.untrustedFailurePath).toBe("scripts/install.ts");
+        expect(full.failureLine).toBe(181);
+        expect(full.failureEndLine).toBe(185);
+        expect(full.untrustedFailedStep).toBeUndefined();
+        expect(item.input.evidence).toContain("failedCheckAnnotation");
+      }
+      const ordinary = wireAssessment(item);
+      expect(ordinary.untrustedFailureExcerpt).toBeUndefined();
+      expect(ordinary.untrustedFailedStep).toBeUndefined();
+      expect(ordinary.failureSource).toBeUndefined();
+      expect(ordinary.untrustedFailurePath).toBeUndefined();
+      expect(ordinary.failureLine).toBeUndefined();
+      expect(ordinary.failureEndLine).toBeUndefined();
+      const legacy = { ...item };
+      delete legacy.failure;
+      expect(legacy.input.evidence).toContain(diagnostic);
+      expect(wireAssessment(legacy, true).untrustedFailureExcerpt).toBeUndefined();
+      expect(
+        wireAssessment({ ...legacy, input: { ...legacy.input, truncated: true, evidence: '{"blocker":' } }, true)
+          .failedCheckId,
+      ).toBeUndefined();
+    } finally {
+      await service.close();
+      await f.close();
+    }
+  },
+);
+
 test("assessment IPC rejects tools, malformed output, oversized output, timeout and cancellation", async () => {
   const f = await fixture();
   const runner = assessmentRunner(fileURLToPath(new URL("./assessment-worker.mjs", import.meta.url)), 1000);
