@@ -230,6 +230,10 @@ export class TrackingStore {
     return this.observations.head(prId);
   }
 
+  observationTitle(prId: string): string | undefined {
+    return this.observations.title(prId);
+  }
+
   referenceObservation(prId: string) {
     return this.observations.reference(prId);
   }

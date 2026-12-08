@@ -162,6 +162,7 @@ export interface NoticeView {
   group: NoticeReference;
   reference: NoticeReference;
   title: string;
+  merged: boolean;
   fields: NoticeField[];
 }
 
@@ -217,6 +218,7 @@ export function noticeView(
     group,
     reference,
     title: noticeLabel(notice),
+    merged: notice.mergeState === EntryState.Merged,
     fields,
   };
 }

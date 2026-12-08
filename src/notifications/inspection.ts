@@ -15,7 +15,7 @@ import {
 } from "../gen/octomanager/v2/domain_pb.js";
 import { wire } from "../api/codec.js";
 import { archiveSubmission } from "../api/projections.js";
-import type { EntryState } from "../merging/contracts.js";
+import { EntryState } from "../merging/contracts.js";
 import type { SubmissionState } from "../submissions/contracts.js";
 import { GetActionResponseSchema } from "../gen/octomanager/v2/tracking_pb.js";
 import { wireAction } from "../tracking/rpc.js";
@@ -80,12 +80,17 @@ export function inspectMessage(
     const message = store.tracking.inbox.get(id);
     const current = message !== undefined && applicable(message);
     const summary = !message?.notice ? "Historical notification" : noticeLabel(message.notice);
+    const prTitle =
+      full && message?.notice?.mergeState === EntryState.Merged && message.workflowPRId !== undefined
+        ? store.tracking.observationTitle(message.workflowPRId)
+        : undefined;
     const item = create(NotificationItemSchema, {
       id,
       applicable: current,
       ...(message?.acknowledgedAt === undefined ? {} : { acknowledgedAtMs: BigInt(message.acknowledgedAt) }),
       summary: current ? summary : `Stale · ${summary}`,
       ...(full && message ? { untrustedBody: message.body } : {}),
+      ...(prTitle === undefined ? {} : { untrustedPrTitle: prTitle }),
     });
     if (message && message.recipientAgentId !== recipient)
       throw new Error("Frozen member belongs to another recipient");

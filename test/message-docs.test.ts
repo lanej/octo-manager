@@ -18,7 +18,7 @@ test("generated message catalog is current and includes clickable links and one-
     "[PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/" + "a".repeat(40) + ") · Review feedback (3)",
   );
   expect(text).toContain("`publisher read 1234abcd`");
-  expect(text).toContain("GitHub confirmed merge");
+  expect(text).toContain("**Merged** · [repo #42](https://github.com/owner/repo/pull/42)");
   expect(text).toContain("A direct turn contains one item");
   expect(text).toContain("Review feedback requires owner assessment");
   expect(text).not.toContain("Inspect:");

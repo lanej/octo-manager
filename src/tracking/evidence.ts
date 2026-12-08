@@ -57,6 +57,7 @@ export function trackingPR(value: unknown): {
   state: "open" | "closed";
   merged: boolean;
   mergeable: unknown;
+  title?: string;
   pullRequestSource?: PullRequestSource;
 } {
   if (!object(value) || !object(value["head"]) || !object(value["base"]))
@@ -82,6 +83,7 @@ export function trackingPR(value: unknown): {
   );
   return {
     ...(source === undefined ? {} : { pullRequestSource: source }),
+    ...(typeof value["title"] === "string" && value["title"].trim() !== "" ? { title: value["title"] } : {}),
     head: { sha: head["sha"] },
     base: { sha: base["sha"], ref: base["ref"] },
     state,

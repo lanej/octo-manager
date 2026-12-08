@@ -321,6 +321,7 @@ export async function readObservation(
     ...(!target ? {} : { targetBase: target }),
     ...(target && pr.pullRequestSource ? { pullRequestSource: pr.pullRequestSource } : {}),
     ...(initial?.description === undefined ? {} : { description: initial.description }),
+    ...(latestPR.title === undefined ? {} : { title: latestPR.title }),
     lifecycle: pr.merged ? PRLifecycle.Merged : prLifecycle(pr.state),
     mergeability: pr.mergeable === true ? "mergeable" : pr.mergeable === false ? "conflicting" : "unknown",
     checks,

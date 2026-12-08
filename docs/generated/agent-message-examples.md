@@ -27,7 +27,7 @@ Each of these first lines is followed by the same read command shown above.
 | [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Merge workflow update |
 | Publisher · Publisher update |
 | Publisher · Issue update |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · GitHub confirmed merge |
+| **Merged** · [repo #42](https://github.com/owner/repo/pull/42) |
 
 ## Readiness states
 

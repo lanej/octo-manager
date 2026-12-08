@@ -11,6 +11,7 @@ import {
 import { shortId } from "../tracking/identifiers.js";
 import type { AgentMessage } from "../tracking/inbox.js";
 import { EntryState } from "../merging/contracts.js";
+import { parseGitHubPR } from "../github/pr-identity.js";
 
 function quote(value: string): string {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
@@ -26,6 +27,12 @@ function readFooter(id: string, directory: string): string {
 }
 
 function heading(view: NoticeView): string {
+  if (view.merged) {
+    const url = view.group.url;
+    if (url === undefined) return "**Merged**";
+    const { repository, pull } = parseGitHubPR(url);
+    return `**Merged** · ${renderReference({ label: `${repository} #${pull}`, url })}`;
+  }
   return `${renderReference(view.reference)} · ${view.title}`;
 }
 
