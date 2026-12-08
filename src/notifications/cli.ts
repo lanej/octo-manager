@@ -18,6 +18,7 @@ import { resolve, join } from "node:path";
 import { homedir } from "node:os";
 import type { parseCommand } from "../cli/arguments.js";
 import { schedulerClient } from "../client.js";
+import { sessionTarget } from "../cli/session-identity.js";
 
 export async function notificationsCLI(parsed: ReturnType<typeof parseCommand>): Promise<boolean> {
   const { values, positionals } = parsed,
@@ -38,33 +39,30 @@ export async function notificationsCLI(parsed: ReturnType<typeof parseCommand>):
     ),
     client = schedulerClient(directory);
   if (command === "ack" || command === "merge" || command === "read") {
-    if (id === undefined || id === "") throw new Error(`${command} requires a message receipt ID`);
-    const environmentAgent = process.env["OCTO_MANAGER_AGENT_ID"]?.trim();
-    const agentId = values["agent-id"] ?? (environmentAgent === "" ? undefined : environmentAgent);
-    const sessionId = values["thread-id"] ?? process.env["CODEX_THREAD_ID"];
-    if (agentId === undefined && (sessionId === undefined || sessionId.trim() === ""))
-      throw new Error("Cannot identify this session; set CODEX_THREAD_ID or pass --agent-id");
-    const request = {
-      ...(agentId === undefined
-        ? {
-            agentTarget: {
-              harness: values.harness ?? "codex",
-              endpoint: values.endpoint ?? process.env["OCTO_MANAGER_ENDPOINT"] ?? "",
-              sessionId: sessionId ?? "",
-            },
-          }
-        : { agentId }),
-    };
+    if (id === undefined || id === "")
+      throw new Error(
+        `${command} requires ${command === "read" ? "a PR or issue URL or a receipt ID" : "a message receipt ID"}`,
+      );
+    const agentId = values["agent-id"];
+    const request = agentId === undefined ? { agentTarget: sessionTarget(values) } : { agentId };
     if (command === "read") {
-      const response = await client.readNotificationMessage({ id, ...request });
+      const after = values.after;
+      if (after !== undefined && (!/^\d+$/u.test(after) || !Number.isSafeInteger(Number(after))))
+        throw new Error("Invalid inbox sequence");
+      const response = await client.readNotificationMessage({
+        id,
+        ...request,
+        ...(after === undefined ? {} : { afterSequence: BigInt(after) }),
+      });
       if (response.message === undefined) throw new Error("Missing message read result");
       let mergeCommand: string | undefined;
-      if (response.readyOffer !== undefined) {
+      const receiptId = response.objectUrl === undefined ? response.message.id : response.mergeReceiptId;
+      if (response.readyOffer !== undefined && receiptId !== undefined) {
         const options = ["agent-id", "harness", "endpoint", "thread-id"].flatMap((key) => {
           const value = values[key];
           return typeof value === "string" ? [`--${key}`, quoteReceiptArgument(value)] : [];
         });
-        mergeCommand = [receiptCommand("merge", response.message.id, directory), ...options].join(" ");
+        mergeCommand = [receiptCommand("merge", receiptId, directory), ...options].join(" ");
       }
       printResult(
         { ...parsed, output: { ...parsed.output, full: true } },

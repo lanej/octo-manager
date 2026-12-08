@@ -2,6 +2,7 @@ import { Type } from "typebox";
 import { Check } from "typebox/value";
 import { NotificationInputRevision } from "../notifications/input-revision.js";
 import { migrateTracking } from "../tracking/schema.js";
+import { migrateObservationTitle } from "../tracking/observations.js";
 import { NotificationRepository } from "../notifications/repository.js";
 import { migrateAssessments } from "../assessments/schema.js";
 import { AssessmentStore } from "../assessments/store.js";
@@ -27,6 +28,7 @@ import { storedEvent } from "./events.js";
 import { migrateEvidence } from "./schema.js";
 import { ActivityStore } from "../activity/store.js";
 import { TrackingStore } from "../tracking/store.js";
+import type { RepositoryRename } from "../tracking/repository-renames.js";
 import { DatabaseSync } from "node:sqlite";
 import { chmodSync, mkdirSync, lstatSync } from "node:fs";
 import { join } from "node:path";
@@ -83,6 +85,15 @@ export interface InputScope {
 }
 
 export class Store {
+  static migrateTrackedRepository(directory: string, rename: RepositoryRename): number {
+    const store = new Store(directory, undefined, undefined, undefined, "repository-migration");
+    try {
+      return store.tracking.migrateRepository(rename);
+    } finally {
+      store.close();
+    }
+  }
+
   private db: DatabaseSync;
   readonly tracking: TrackingStore;
   readonly notificationRepository: NotificationRepository;
@@ -109,6 +120,7 @@ export class Store {
     private now: () => number = Date.now,
     private wakeDigests?: (scope?: InputScope) => void,
     private wakeJobs?: () => void,
+    mode: "coordinator" | "repository-migration" = "coordinator",
   ) {
     privateDirectory(directory);
     this.ownership = new DatabaseSync(join(directory, "coordinator-lock.sqlite"));
@@ -131,7 +143,7 @@ export class Store {
       migrateAssessments(this.db);
       this.assessments = new AssessmentStore(this.db, this.now);
       this.assessments.recoverInterrupted();
-      this.notificationRepository = new NotificationRepository(this.db, this.now, directory);
+      this.notificationRepository = new NotificationRepository(this.db, this.now);
       this.tracking = new TrackingStore(
         this.db,
         this.now,
@@ -171,6 +183,9 @@ export class Store {
         },
         this.notificationRepository,
         this.assessments,
+        (pr) => {
+          this.merging.noticeObservedMerge(pr);
+        },
       );
       this.activity = new ActivityStore(this.db, this.now, () => {
         this.notifyEvents();
@@ -190,6 +205,7 @@ export class Store {
       migrateMerging(this.db);
       migrateAutoMerge(this.db);
       migrateScheduling(this.db);
+      migrateObservationTitle(this.db);
       this.issues = new IssueStore(this.db, this.now, this.notificationRepository, () => {
         this.wakeDigests?.({ source: "issues", recipients: "all" });
       });
@@ -237,7 +253,7 @@ export class Store {
         },
         this.notificationRepository,
       );
-      this.tracking.reconcileCachedRetirement();
+      if (mode === "coordinator") this.tracking.reconcileCachedRetirement();
       this.db.prepare("INSERT OR IGNORE INTO settings VALUES ('instance_id',?)").run(randomUUID());
       for (const name of ["coordinator-lock.sqlite", "jobs.sqlite"]) chmodSync(join(directory, name), 0o600);
     } catch (error) {

@@ -4,30 +4,26 @@
 
 ## A queued notification
 
-> [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback (3)
->
-> `octo-manager read 1234abcd`
+> Review feedback · [owner/repo #42](https://github.com/owner/repo/pull/42) (3)
 
-One command retrieves the feedback and records delivery. All examples use illustrative PRs, commits and IDs.
+The linked pull request identifies the object for explicit inspection. All examples use illustrative GitHub references.
 
 ## Notice kinds
 
-Each of these first lines is followed by the same read command shown above.
-
 | First line |
 | --- |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Merge conflict |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks failed |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Changes requested |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks passed |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks completed |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Participants changed |
-| Octo · Submission update |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Merge workflow update |
-| Octo · Octo update |
-| Octo · Issue update |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · GitHub confirmed merge |
+| Merge conflict · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Checks failed · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Changes requested · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Review feedback · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Checks passed · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Checks completed · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Participants changed · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Publisher · Submission update |
+| Merge workflow update · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Publisher · Publisher update |
+| Issue comment · [owner/repo #17](https://github.com/owner/repo/issues/17) |
+| **Merged** · [owner/repo #42](https://github.com/owner/repo/pull/42) |
 
 ## Readiness states
 
@@ -35,42 +31,26 @@ Readiness can replace the usual check completion heading. Reading the message re
 
 | First line |
 | --- |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Ready |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks complete · review status unavailable |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks complete · merge prerequisites not met |
-| [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks complete · Review feedback requires owner assessment |
+| Ready · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Checks complete · review status unavailable · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Checks complete · merge prerequisites not met · [owner/repo #42](https://github.com/owner/repo/pull/42) |
+| Checks complete · Review feedback requires owner assessment · [owner/repo #42](https://github.com/owner/repo/pull/42) |
 
 ## Other layouts
 
 ### Several reasons and PRs
 
-> [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback
+> Review feedback · [owner/repo #42](https://github.com/owner/repo/pull/42)
 >
-> [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Checks failed
+> Checks failed · [owner/repo #42](https://github.com/owner/repo/pull/42)
 >
-> [PR #43 @ aaaaaaaa](https://github.com/owner/repo/pull/43/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Merge conflict
->
-> `octo-manager read 1234abcd`
-
-### PR without a validated commit
-
-> [PR #42](https://github.com/owner/repo/pull/42) · Review feedback
->
-> `octo-manager read 1234abcd`
-
-### Custom state directory
-
-> [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback
->
-> `octo-manager read 1234abcd --state '/var/lib/octo demo'`
+> Merge conflict · [owner/repo #43](https://github.com/owner/repo/pull/43)
 
 ## Direct delivery
 
-A direct turn contains one item and uses the same heading and read command.
+A direct turn contains one item and uses the same linked heading.
 
-> [PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) · Review feedback
->
-> `octo-manager read 1234abcd`
+> Review feedback · [owner/repo #42](https://github.com/owner/repo/pull/42)
 
 ## Reference
 

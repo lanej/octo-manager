@@ -77,7 +77,7 @@ test("publisher launch failure keeps agent stdout empty and preserves the failed
       expect(failure).toHaveProperty("error.code", "publication_failed");
       expect(failure).toHaveProperty(
         "error.fix",
-        `Receipt ${receipt.id} is failed; inspect with octo-manager publication show ${receipt.id}`,
+        `Receipt ${receipt.id} is failed; inspect with publisher publication show ${receipt.id}`,
       );
     } finally {
       store.close();

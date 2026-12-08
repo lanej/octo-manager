@@ -6,7 +6,6 @@ import { actionNotice, renderNotice } from "../src/security/notifications.js";
 import { GitHubScheduler } from "../src/scheduling/service.js";
 import { defaultSchedulerPolicy } from "../src/scheduling/contracts.js";
 import { readFailureExcerpt } from "../src/tracking/messages.js";
-import { shortId } from "../src/tracking/identifiers.js";
 import { test, spyOn } from "bun:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -66,7 +65,7 @@ test("busy threads wait, delivery acceptance is not acknowledgment, and origin s
           sends++;
           assert.equal(agent.sessionId, "owner");
           assert(message.includes("Merge conflict"));
-          assert(message.includes(`octo-manager read ${shortId(id)}`));
+          assert(message.includes(`<!-- publisher-receipt:${id} -->`));
           return { turnId: "turn" };
         }),
       }),

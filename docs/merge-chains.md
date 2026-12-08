@@ -1,6 +1,6 @@
 # Dependency-aware merge chains
 
-Octo can watch a dependency across repositories, prepare its dependent PR with a configured tool recipe, and merge explicitly queued PRs after their owners assess the current heads. Tracking a PR, discovering a reference, and confirming a dependency never authorize merging. A prerequisite outside the selected targets is watched only.
+Publisher can watch a dependency across repositories, prepare its dependent PR with a configured tool recipe, and merge explicitly queued PRs after their owners assess the current heads. Tracking a PR, discovering a reference, and confirming a dependency never authorize merging. A prerequisite outside the selected targets is watched only.
 
 ## Contracts and ownership
 
@@ -26,11 +26,11 @@ Create an intent file, then submit it through the coordinator:
 ```
 
 ```sh
-octo-manager chain queue --intent-file chain.json
-octo-manager reference list https://github.com/owner/application/pull/2
-octo-manager merge-command --intent-file dependency.json
-octo-manager pr ready https://github.com/owner/library/pull/1 --head FULL_SHA --agent-id OWNER_ID
-octo-manager chain list CHAIN_ID
+publisher chain queue --intent-file chain.json
+publisher reference list https://github.com/owner/application/pull/2
+publisher merge-command --intent-file dependency.json
+publisher pr ready https://github.com/owner/library/pull/1 --head FULL_SHA --agent-id OWNER_ID
+publisher chain list CHAIN_ID
 ```
 
 `dependency.json` specifies the dependent first; use the source PR's current owner:
@@ -43,11 +43,11 @@ Omit `profile` for a merge-only dependency. Supply `referenceId` when confirming
 
 Assess readiness after evaluating review feedback, optionally while CI is running. Expected check names are exact; they combine with GitHub's required check contexts. Missing, incomplete, pending, or failing relevant evidence waits. An unprotected repository requires an explicit expected set or `noCi:true`; advisory checks outside the selected/required set do not block. The default merge method is squash; queue entries may explicitly select merge or rebase if the repository permits it. Drafts and GitHub eligibility gates still block. Repositories requiring GitHub merge queues remain blocked; this version does not enqueue into that queue or request administrative bypass.
 
-For a GitHub Actions workflow that publishes a commit status on the test merge commit, declare `merge-status:CONTEXT` in the entry's expected checks. Octo looks up that exact context on GitHub's test merge commit, verifies its parents are the current target tip followed by the PR head, and requires a successful status from the GitHub Actions bot. Keep independent head-based checks in the same list. For example, a workflow that posts `Pi macOS verification` after either macOS runner passes can use `["resources (ubuntu-latest)", "merge-status:Pi macOS verification"]`. A target advance requires verification against the new test merge commit. GitHub's merge endpoint pins the PR head and applies the repository's rules at merge time.
+For a GitHub Actions workflow that publishes a commit status on the test merge commit, declare `merge-status:CONTEXT` in the entry's expected checks. Publisher looks up that exact context on GitHub's test merge commit, verifies its parents are the current target tip followed by the PR head, and requires a successful status from the GitHub Actions bot. Keep independent head-based checks in the same list. For example, a workflow that posts `Pi macOS verification` after either macOS runner passes can use `["resources (ubuntu-latest)", "merge-status:Pi macOS verification"]`. A target advance requires verification against the new test merge commit. GitHub's merge endpoint pins the PR head and applies the repository's rules at merge time.
 
 A readiness head that differs from the latest enrolled observation is rejected with `FailedPrecondition`, the requested and observed heads, and a refresh command. Refresh is asynchronous: wait until the observed head matches before assessing it again. An accepted merge request first reports that fresh eligibility inspection is queued, then reports inspection in progress or its observed blocking gate. Retries retain the last observed gate until a fresh result changes it. Passed checks alone do not establish GitHub review, mergeability, dependency, or repository eligibility. Inspection uses the shared GitHub read queue; acceptance does not promise an immediate merge.
 
-Readiness is rechecked after provider reads and when the shared GitHub queue dispatches the merge. The asynchronous REST merge request includes the expected head `sha`; its accepted UUID is durably polled. Native stacked PRs wait for open predecessors rather than implicitly merging unselected targets. Authorization persists across later heads, but owner assessment does not: the owner must assess each resulting head. GitHub remains authoritative for branch protection and concurrent remote changes. Octo cannot make a remote comment and a merge atomic.
+Readiness is rechecked after provider reads and when the shared GitHub queue dispatches the merge. The asynchronous REST merge request includes the expected head `sha`; its accepted UUID is durably polled. Native stacked PRs wait for open predecessors rather than implicitly merging unselected targets. Authorization persists across later heads, but owner assessment does not: the owner must assess each resulting head. GitHub remains authoritative for branch protection and concurrent remote changes. Publisher cannot make a remote comment and a merge atomic.
 
 ## Deterministic preparation
 
@@ -64,11 +64,11 @@ Validation must leave a clean worktree. The push uses the original source SHA as
 ## Stop and recover
 
 ```sh
-octo-manager chain pause CHAIN_ID
-octo-manager chain resume CHAIN_ID
-octo-manager chain cancel CHAIN_ID
-octo-manager chain reconcile OPERATION_ID
-octo-manager chain list CHAIN_ID --full
+publisher chain pause CHAIN_ID
+publisher chain resume CHAIN_ID
+publisher chain cancel CHAIN_ID
+publisher chain reconcile OPERATION_ID
+publisher chain list CHAIN_ID --full
 ```
 
 An external operation already in flight can finish after pause/cancel. Interrupted local-only work is failed; an interrupted push/merge is uncertain. Reconciliation inspects the remote result and never resends the operation. A confirmed matching prepared head or actual merge resolves the lease; inconclusive evidence keeps it uncertain. Policy and graph edits are blocked while a dependent PR has an in-flight/uncertain operation. A merged result observed after an uncertain merge confirms the PR state without claiming which actor merged it.

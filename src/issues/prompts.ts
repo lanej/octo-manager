@@ -16,13 +16,13 @@ export function assignmentPrompt(issue: IssueRecord, policy: IssuePolicy, purpos
       ? "Assess every new or edited comment. Clarifications/corrections need a revised brief. Additional scope can be a follow_up proposal. Use no_change only when the current accepted brief remains valid. Explain the disposition of each comment in summary."
       : "",
     issue.stage === IssueStage.Investigation
-      ? "Investigate; do not edit or publish code. Return brief or clarification. Brief must include outcome, scope, criteria, assumptions, questions, blockingQuestions, and a provisional version (Octo versions it)."
+      ? "Investigate; do not edit or publish code. Return brief or clarification. Brief must include outcome, scope, criteria, assumptions, questions, blockingQuestions, and a provisional version (Publisher versions it)."
       : "",
     issue.stage === IssueStage.InProgress
-      ? "Implement the accepted brief in this isolated checkout, run appropriate checks, leave source changes in the checkout, and return implemented. Octo will create the local commit. Do not run git add/commit, push, publish, merge or close the issue."
+      ? "Implement the accepted brief in this isolated checkout, run appropriate checks, leave source changes in the checkout, and return implemented. Publisher will create the local commit. Do not run git add/commit, push, publish, merge or close the issue."
       : "",
     issue.stage === IssueStage.Testing
-      ? `Run the acceptance checks; return rework on failure or tested with concrete evidence. Publication authorized: ${String(authorizedPublish)}. ${authorizedPublish ? "Return a caller-written PR draft (title/body) and the exact tested local HEAD. Octo will push and publish; do not perform remote writes." : "Do not push or publish. Return tested without prUrl and await publication approval."}`
+      ? `Run the acceptance checks; return rework on failure or tested with concrete evidence. Publication authorized: ${String(authorizedPublish)}. ${authorizedPublish ? "Return a caller-written PR draft (title/body) and the exact tested local HEAD. Publisher will push and publish; do not perform remote writes." : "Do not push or publish. Return tested without prUrl and await publication approval."}`
       : "",
     issue.stage === IssueStage.Verification
       ? `Verify acceptance criteria after the confirmed merge. Report verified with evidence and head ${issue.prHead} only when each criterion is satisfied; otherwise return rework or blocked. Do not modify the checkout or close the issue.`

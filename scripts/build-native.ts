@@ -72,6 +72,6 @@ if (import.meta.main) {
     throw new Error(
       "Set OCTO_AOT_BUN to the explicitly selected native AOT compiler; no interpreted fallback is installed.",
     );
-  const metadata = buildNative(compiler, join(sourceRoot, "build/octo-manager"));
+  const metadata = buildNative(compiler, join(sourceRoot, "build/publisher"));
   writeFileSync(join(sourceRoot, "build/native-compiler.json"), JSON.stringify(metadata) + "\n");
 }

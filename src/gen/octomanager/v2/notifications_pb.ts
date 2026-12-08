@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file octomanager/v2/notifications.proto.
  */
 export const file_octomanager_v2_notifications: GenFile = /*@__PURE__*/
-  fileDesc("CiJvY3RvbWFuYWdlci92Mi9ub3RpZmljYXRpb25zLnByb3RvEg5vY3RvbWFuYWdlci52MiJnChVHZXRBZ2VudERpZ2VzdFJlcXVlc3QSCgoCaWQYASABKAkSFQoIcmV2aXNpb24YAiABKA1IAIgBARISCgpyZWNlaXB0X2lkGAMgASgJQgsKCV9yZXZpc2lvbkoECAQQBVIEZnVsbCJkChZHZXRBZ2VudERpZ2VzdFJlc3BvbnNlEjoKCmluc3BlY3Rpb24YASABKAsyJi5vY3RvbWFuYWdlci52Mi5Eb21haW5EaWdlc3RJbnNwZWN0aW9uSgQIAhADUghmaW5kaW5ncyI9ChdMaXN0QWdlbnREaWdlc3RzUmVxdWVzdBIVCghhZ2VudF9pZBgBIAEoCUgAiAEBQgsKCV9hZ2VudF9pZCJOChhMaXN0QWdlbnREaWdlc3RzUmVzcG9uc2USMgoHZGlnZXN0cxgBIAMoCzIhLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbkFnZW50RGlnZXN0IsQBCh1BY2tub3dsZWRnZUFnZW50RGlnZXN0UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoDRIQCghhZ2VudF9pZBgDIAEoCRIaCg1leHBlY3RlZF9ib2R5GAQgASgJSACIAQESEgoKcmVjZWlwdF9pZBgFIAEoCRIxCgxhZ2VudF90YXJnZXQYBiABKAsyGy5vY3RvbWFuYWdlci52Mi5BZ2VudFRhcmdldEIQCg5fZXhwZWN0ZWRfYm9keSKFAgoRQWdlbnREaWdlc3RNZW1iZXISEgoKbWVzc2FnZV9pZBgBIAEoCRIRCglhY3Rpb25faWQYAiABKAkSGgoNc3VibWlzc2lvbl9pZBgDIAEoCUgAiAEBEg8KB3N1bW1hcnkYBiABKAkSDgoGcHJfdXJsGAcgASgJEhYKDnJlY2lwaWVudF9yb2xlGAggASgJEhYKDm93bmVyX2FnZW50X2lkGAkgASgJEhIKCmFwcGxpY2FibGUYBCABKAgSHwoSYWNrbm93bGVkZ2VkX2F0X21zGAUgASgDSAGIAQFCEAoOX3N1Ym1pc3Npb25faWRCFQoTX2Fja25vd2xlZGdlZF9hdF9tcyKLAQoeQWNrbm93bGVkZ2VBZ2VudERpZ2VzdFJlc3BvbnNlEjQKB3JlY2VpcHQYASABKAsyIy5vY3RvbWFuYWdlci52Mi5Eb21haW5EaWdlc3RSZWNlaXB0EjMKCG1lc3NhZ2VzGAIgAygLMiEub2N0b21hbmFnZXIudjIuQWdlbnREaWdlc3RNZW1iZXIiywEKGE1lcmdlQWdlbnRNZXNzYWdlUmVxdWVzdBISCgpyZWNlaXB0X2lkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEjEKDGFnZW50X3RhcmdldBgDIAEoCzIbLm9jdG9tYW5hZ2VyLnYyLkFnZW50VGFyZ2V0EhgKC2V4cGVjdGVkX3ByGAQgASgJSACIAQESGgoNZXhwZWN0ZWRfaGVhZBgFIAEoCUgBiAEBQg4KDF9leHBlY3RlZF9wckIQCg5fZXhwZWN0ZWRfaGVhZCJVChlNZXJnZUFnZW50TWVzc2FnZVJlc3BvbnNlEjgKBnJlc3VsdBgBIAEoCzIoLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbk1lcmdlUmVjZWlwdFJlc3VsdCKBAgoTTm90aWZpY2F0aW9uTWVzc2FnZRIKCgJpZBgBIAEoCRIaChJyZWNpcGllbnRfYWdlbnRfaWQYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIvCgVpdGVtcxgEIAMoCzIgLm9jdG9tYW5hZ2VyLnYyLk5vdGlmaWNhdGlvbkl0ZW0SFQoNY3JlYXRlZF9hdF9tcxgFIAEoAxI5CgxtZXJnZV90YXJnZXQYBiABKAsyIy5vY3RvbWFuYWdlci52Mi5Eb21haW5SZWNlaXB0VGFyZ2V0EhsKDnVudHJ1c3RlZF9ib2R5GAcgASgJSACIAQFCEQoPX3VudHJ1c3RlZF9ib2R5IoYFChBOb3RpZmljYXRpb25JdGVtEgoKAmlkGAEgASgJEhIKCmFwcGxpY2FibGUYAiABKAgSHwoSYWNrbm93bGVkZ2VkX2F0X21zGAMgASgDSAGIAQESDwoHc3VtbWFyeRgEIAEoCRIzCgZhY3Rpb24YCiABKAsyIS5vY3RvbWFuYWdlci52Mi5HZXRBY3Rpb25SZXNwb25zZUgAEjYKBW1lcmdlGAsgASgLMiUub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uTWVyZ2VJdGVtSAASNgoFaXNzdWUYDCABKAsyJS5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25Jc3N1ZUl0ZW1IABJACgpzdWJtaXNzaW9uGA0gASgLMioub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uU3VibWlzc2lvbkl0ZW1IABJECgxwYXJ0aWNpcGFudHMYDiABKAsyLC5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25QYXJ0aWNpcGFudHNJdGVtSAASPgoJcmVmZXJlbmNlGA8gASgLMikub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uUmVmZXJlbmNlSXRlbUgAEkIKC3VuYXZhaWxhYmxlGBAgASgLMisub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uVW5hdmFpbGFibGVJdGVtSAASGwoOdW50cnVzdGVkX2JvZHkYFCABKAlIAogBARITCgZwcl91cmwYFSABKAlIA4gBAUIICgZzb3VyY2VCFQoTX2Fja25vd2xlZGdlZF9hdF9tc0IRCg9fdW50cnVzdGVkX2JvZHlCCQoHX3ByX3VybCKjAQoVTm90aWZpY2F0aW9uTWVyZ2VJdGVtEhAKCGVudHJ5X2lkGAEgASgJEhAKCGNoYWluX2lkGAIgASgJEjQKBXN0YXRlGAMgASgOMiUub2N0b21hbmFnZXIudjIuRG9tYWluTWVyZ2VFbnRyeVN0YXRlEjAKBmRldGFpbBgEIAEoCzIgLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbk1lcmdlRW50cnkiwAIKFU5vdGlmaWNhdGlvbklzc3VlSXRlbRIQCghpc3N1ZV9pZBgBIAEoCRIpCgVzdGFnZRgCIAEoDjIaLm9jdG9tYW5hZ2VyLnYyLklzc3VlU3RhZ2USLQoHd2FpdGluZxgDIAEoDjIcLm9jdG9tYW5hZ2VyLnYyLklzc3VlV2FpdGluZxIsCgZkZXRhaWwYBCABKAsyHC5vY3RvbWFuYWdlci52Mi5NYW5hZ2VkSXNzdWUSPgoKZXZlbnRfa2luZBgFIAEoDjIqLm9jdG9tYW5hZ2VyLnYyLklzc3VlTm90aWZpY2F0aW9uRXZlbnRLaW5kEhAKCGV2ZW50X2lkGAYgASgJEjsKCGV2aWRlbmNlGAcgASgLMikub2N0b21hbmFnZXIudjIuSXNzdWVOb3RpZmljYXRpb25FdmlkZW5jZSKrAQoaTm90aWZpY2F0aW9uU3VibWlzc2lvbkl0ZW0SFQoNc3VibWlzc2lvbl9pZBgBIAEoCRI8CgVzdGF0ZRgCIAEoDjItLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbkFyY2hpdmVkU3VibWlzc2lvblN0YXRlEjgKBmRldGFpbBgDIAEoCzIoLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbkFyY2hpdmVkU3VibWlzc2lvbiJrChxOb3RpZmljYXRpb25QYXJ0aWNpcGFudHNJdGVtEg0KBXByX2lkGAEgASgJEg0KBWNvdW50GAIgASgNEi0KBmRldGFpbBgDIAMoCzIdLm9jdG9tYW5hZ2VyLnYyLlBSUGFydGljaXBhbnQiZAoZTm90aWZpY2F0aW9uUmVmZXJlbmNlSXRlbRIUCgxyZWZlcmVuY2VfaWQYASABKAkSMQoGZGV0YWlsGAIgASgLMiEub2N0b21hbmFnZXIudjIuRG9tYWluUFJSZWZlcmVuY2UibwobTm90aWZpY2F0aW9uVW5hdmFpbGFibGVJdGVtEj0KBnJlYXNvbhgBIAEoDjItLm9jdG9tYW5hZ2VyLnYyLk5vdGlmaWNhdGlvblVuYXZhaWxhYmxlUmVhc29uEhEKCXNvdXJjZV9pZBgCIAEoCSI5Ch1HZXROb3RpZmljYXRpb25NZXNzYWdlUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRmdWxsGAIgASgIIlYKHkdldE5vdGlmaWNhdGlvbk1lc3NhZ2VSZXNwb25zZRI0CgdtZXNzYWdlGAEgASgLMiMub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uTWVzc2FnZSKmAQolQWNrbm93bGVkZ2VOb3RpZmljYXRpb25NZXNzYWdlUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghhZ2VudF9pZBgCIAEoCRIxCgxhZ2VudF90YXJnZXQYAyABKAsyGy5vY3RvbWFuYWdlci52Mi5BZ2VudFRhcmdldBIaCg1leHBlY3RlZF9ib2R5GAQgASgJSACIAQFCEAoOX2V4cGVjdGVkX2JvZHkiXgomQWNrbm93bGVkZ2VOb3RpZmljYXRpb25NZXNzYWdlUmVzcG9uc2USNAoHbWVzc2FnZRgBIAEoCzIjLm9jdG9tYW5hZ2VyLnYyLk5vdGlmaWNhdGlvbk1lc3NhZ2UicQoeUmVhZE5vdGlmaWNhdGlvbk1lc3NhZ2VSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEjEKDGFnZW50X3RhcmdldBgDIAEoCzIbLm9jdG9tYW5hZ2VyLnYyLkFnZW50VGFyZ2V0IkYKHE5vdGlmaWNhdGlvblJlYWRJbnN0cnVjdGlvbnMSEAoIaXRlbV9pZHMYASADKAkSFAoMaW5zdHJ1Y3Rpb25zGAIgASgJIogBChZOb3RpZmljYXRpb25SZWFkeU9mZmVyEg4KBnByX3VybBgBIAEoCRIMCgRoZWFkGAIgASgJEjkKBm1ldGhvZBgDIAEoDjIpLm9jdG9tYW5hZ2VyLnYyLkRvbWFpblJlY2VpcHRUYXJnZXRNZXRob2QSFQoNY2hlY2tlZF9hdF9tcxgEIAEoAyLyAQofUmVhZE5vdGlmaWNhdGlvbk1lc3NhZ2VSZXNwb25zZRI0CgdtZXNzYWdlGAEgASgLMiMub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uTWVzc2FnZRJCCgxpbnN0cnVjdGlvbnMYAiADKAsyLC5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25SZWFkSW5zdHJ1Y3Rpb25zEhgKEGV2aWRlbmNlX3dhcm5pbmcYAyABKAkSOwoLcmVhZHlfb2ZmZXIYBCABKAsyJi5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25SZWFkeU9mZmVyKrgBCh1Ob3RpZmljYXRpb25VbmF2YWlsYWJsZVJlYXNvbhIvCitOT1RJRklDQVRJT05fVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASMgouTk9USUZJQ0FUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9NSVNTSU5HX1NPVVJDRRABEjIKLk5PVElGSUNBVElPTl9VTkFWQUlMQUJMRV9SRUFTT05fVU5LTk9XTl9TT1VSQ0UQAkJAWj5naXRodWIuY29tL2xhbmVqL29jdG8tbWFuYWdlci9nZW4vb2N0b21hbmFnZXIvdjI7b2N0b21hbmFnZXJ2MmIGcHJvdG8z", [file_octomanager_v2_domain, file_octomanager_v2_issues, file_octomanager_v2_tracking]);
+  fileDesc("CiJvY3RvbWFuYWdlci92Mi9ub3RpZmljYXRpb25zLnByb3RvEg5vY3RvbWFuYWdlci52MiJnChVHZXRBZ2VudERpZ2VzdFJlcXVlc3QSCgoCaWQYASABKAkSFQoIcmV2aXNpb24YAiABKA1IAIgBARISCgpyZWNlaXB0X2lkGAMgASgJQgsKCV9yZXZpc2lvbkoECAQQBVIEZnVsbCJkChZHZXRBZ2VudERpZ2VzdFJlc3BvbnNlEjoKCmluc3BlY3Rpb24YASABKAsyJi5vY3RvbWFuYWdlci52Mi5Eb21haW5EaWdlc3RJbnNwZWN0aW9uSgQIAhADUghmaW5kaW5ncyI9ChdMaXN0QWdlbnREaWdlc3RzUmVxdWVzdBIVCghhZ2VudF9pZBgBIAEoCUgAiAEBQgsKCV9hZ2VudF9pZCJOChhMaXN0QWdlbnREaWdlc3RzUmVzcG9uc2USMgoHZGlnZXN0cxgBIAMoCzIhLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbkFnZW50RGlnZXN0IsQBCh1BY2tub3dsZWRnZUFnZW50RGlnZXN0UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoDRIQCghhZ2VudF9pZBgDIAEoCRIaCg1leHBlY3RlZF9ib2R5GAQgASgJSACIAQESEgoKcmVjZWlwdF9pZBgFIAEoCRIxCgxhZ2VudF90YXJnZXQYBiABKAsyGy5vY3RvbWFuYWdlci52Mi5BZ2VudFRhcmdldEIQCg5fZXhwZWN0ZWRfYm9keSKFAgoRQWdlbnREaWdlc3RNZW1iZXISEgoKbWVzc2FnZV9pZBgBIAEoCRIRCglhY3Rpb25faWQYAiABKAkSGgoNc3VibWlzc2lvbl9pZBgDIAEoCUgAiAEBEg8KB3N1bW1hcnkYBiABKAkSDgoGcHJfdXJsGAcgASgJEhYKDnJlY2lwaWVudF9yb2xlGAggASgJEhYKDm93bmVyX2FnZW50X2lkGAkgASgJEhIKCmFwcGxpY2FibGUYBCABKAgSHwoSYWNrbm93bGVkZ2VkX2F0X21zGAUgASgDSAGIAQFCEAoOX3N1Ym1pc3Npb25faWRCFQoTX2Fja25vd2xlZGdlZF9hdF9tcyKLAQoeQWNrbm93bGVkZ2VBZ2VudERpZ2VzdFJlc3BvbnNlEjQKB3JlY2VpcHQYASABKAsyIy5vY3RvbWFuYWdlci52Mi5Eb21haW5EaWdlc3RSZWNlaXB0EjMKCG1lc3NhZ2VzGAIgAygLMiEub2N0b21hbmFnZXIudjIuQWdlbnREaWdlc3RNZW1iZXIiywEKGE1lcmdlQWdlbnRNZXNzYWdlUmVxdWVzdBISCgpyZWNlaXB0X2lkGAEgASgJEhAKCGFnZW50X2lkGAIgASgJEjEKDGFnZW50X3RhcmdldBgDIAEoCzIbLm9jdG9tYW5hZ2VyLnYyLkFnZW50VGFyZ2V0EhgKC2V4cGVjdGVkX3ByGAQgASgJSACIAQESGgoNZXhwZWN0ZWRfaGVhZBgFIAEoCUgBiAEBQg4KDF9leHBlY3RlZF9wckIQCg5fZXhwZWN0ZWRfaGVhZCJVChlNZXJnZUFnZW50TWVzc2FnZVJlc3BvbnNlEjgKBnJlc3VsdBgBIAEoCzIoLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbk1lcmdlUmVjZWlwdFJlc3VsdCKBAgoTTm90aWZpY2F0aW9uTWVzc2FnZRIKCgJpZBgBIAEoCRIaChJyZWNpcGllbnRfYWdlbnRfaWQYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIvCgVpdGVtcxgEIAMoCzIgLm9jdG9tYW5hZ2VyLnYyLk5vdGlmaWNhdGlvbkl0ZW0SFQoNY3JlYXRlZF9hdF9tcxgFIAEoAxI5CgxtZXJnZV90YXJnZXQYBiABKAsyIy5vY3RvbWFuYWdlci52Mi5Eb21haW5SZWNlaXB0VGFyZ2V0EhsKDnVudHJ1c3RlZF9ib2R5GAcgASgJSACIAQFCEQoPX3VudHJ1c3RlZF9ib2R5IocGChBOb3RpZmljYXRpb25JdGVtEgoKAmlkGAEgASgJEhIKCmFwcGxpY2FibGUYAiABKAgSHwoSYWNrbm93bGVkZ2VkX2F0X21zGAMgASgDSAGIAQESDwoHc3VtbWFyeRgEIAEoCRIzCgZhY3Rpb24YCiABKAsyIS5vY3RvbWFuYWdlci52Mi5HZXRBY3Rpb25SZXNwb25zZUgAEjYKBW1lcmdlGAsgASgLMiUub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uTWVyZ2VJdGVtSAASNgoFaXNzdWUYDCABKAsyJS5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25Jc3N1ZUl0ZW1IABJACgpzdWJtaXNzaW9uGA0gASgLMioub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uU3VibWlzc2lvbkl0ZW1IABJECgxwYXJ0aWNpcGFudHMYDiABKAsyLC5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25QYXJ0aWNpcGFudHNJdGVtSAASPgoJcmVmZXJlbmNlGA8gASgLMikub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uUmVmZXJlbmNlSXRlbUgAEkIKC3VuYXZhaWxhYmxlGBAgASgLMisub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uVW5hdmFpbGFibGVJdGVtSAASRwoOb2JzZXJ2ZWRfbWVyZ2UYESABKAsyLS5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25PYnNlcnZlZE1lcmdlSXRlbUgAEhsKDnVudHJ1c3RlZF9ib2R5GBQgASgJSAKIAQESHwoSdW50cnVzdGVkX3ByX3RpdGxlGBUgASgJSAOIAQESEwoGcHJfdXJsGBYgASgJSASIAQFCCAoGc291cmNlQhUKE19hY2tub3dsZWRnZWRfYXRfbXNCEQoPX3VudHJ1c3RlZF9ib2R5QhUKE191bnRydXN0ZWRfcHJfdGl0bGVCCQoHX3ByX3VybCKjAQoVTm90aWZpY2F0aW9uTWVyZ2VJdGVtEhAKCGVudHJ5X2lkGAEgASgJEhAKCGNoYWluX2lkGAIgASgJEjQKBXN0YXRlGAMgASgOMiUub2N0b21hbmFnZXIudjIuRG9tYWluTWVyZ2VFbnRyeVN0YXRlEjAKBmRldGFpbBgEIAEoCzIgLm9jdG9tYW5hZ2VyLnYyLkRvbWFpbk1lcmdlRW50cnkiQQodTm90aWZpY2F0aW9uT2JzZXJ2ZWRNZXJnZUl0ZW0SDgoGcHJfdXJsGAEgASgJEhAKCGhlYWRfc2hhGAIgASgJIsACChVOb3RpZmljYXRpb25Jc3N1ZUl0ZW0SEAoIaXNzdWVfaWQYASABKAkSKQoFc3RhZ2UYAiABKA4yGi5vY3RvbWFuYWdlci52Mi5Jc3N1ZVN0YWdlEi0KB3dhaXRpbmcYAyABKA4yHC5vY3RvbWFuYWdlci52Mi5Jc3N1ZVdhaXRpbmcSLAoGZGV0YWlsGAQgASgLMhwub2N0b21hbmFnZXIudjIuTWFuYWdlZElzc3VlEj4KCmV2ZW50X2tpbmQYBSABKA4yKi5vY3RvbWFuYWdlci52Mi5Jc3N1ZU5vdGlmaWNhdGlvbkV2ZW50S2luZBIQCghldmVudF9pZBgGIAEoCRI7CghldmlkZW5jZRgHIAEoCzIpLm9jdG9tYW5hZ2VyLnYyLklzc3VlTm90aWZpY2F0aW9uRXZpZGVuY2UiqwEKGk5vdGlmaWNhdGlvblN1Ym1pc3Npb25JdGVtEhUKDXN1Ym1pc3Npb25faWQYASABKAkSPAoFc3RhdGUYAiABKA4yLS5vY3RvbWFuYWdlci52Mi5Eb21haW5BcmNoaXZlZFN1Ym1pc3Npb25TdGF0ZRI4CgZkZXRhaWwYAyABKAsyKC5vY3RvbWFuYWdlci52Mi5Eb21haW5BcmNoaXZlZFN1Ym1pc3Npb24iawocTm90aWZpY2F0aW9uUGFydGljaXBhbnRzSXRlbRINCgVwcl9pZBgBIAEoCRINCgVjb3VudBgCIAEoDRItCgZkZXRhaWwYAyADKAsyHS5vY3RvbWFuYWdlci52Mi5QUlBhcnRpY2lwYW50ImQKGU5vdGlmaWNhdGlvblJlZmVyZW5jZUl0ZW0SFAoMcmVmZXJlbmNlX2lkGAEgASgJEjEKBmRldGFpbBgCIAEoCzIhLm9jdG9tYW5hZ2VyLnYyLkRvbWFpblBSUmVmZXJlbmNlIm8KG05vdGlmaWNhdGlvblVuYXZhaWxhYmxlSXRlbRI9CgZyZWFzb24YASABKA4yLS5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25VbmF2YWlsYWJsZVJlYXNvbhIRCglzb3VyY2VfaWQYAiABKAkiOQodR2V0Tm90aWZpY2F0aW9uTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEZnVsbBgCIAEoCCJWCh5HZXROb3RpZmljYXRpb25NZXNzYWdlUmVzcG9uc2USNAoHbWVzc2FnZRgBIAEoCzIjLm9jdG9tYW5hZ2VyLnYyLk5vdGlmaWNhdGlvbk1lc3NhZ2UipgEKJUFja25vd2xlZGdlTm90aWZpY2F0aW9uTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSEAoIYWdlbnRfaWQYAiABKAkSMQoMYWdlbnRfdGFyZ2V0GAMgASgLMhsub2N0b21hbmFnZXIudjIuQWdlbnRUYXJnZXQSGgoNZXhwZWN0ZWRfYm9keRgEIAEoCUgAiAEBQhAKDl9leHBlY3RlZF9ib2R5Il4KJkFja25vd2xlZGdlTm90aWZpY2F0aW9uTWVzc2FnZVJlc3BvbnNlEjQKB21lc3NhZ2UYASABKAsyIy5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25NZXNzYWdlIqEBCh5SZWFkTm90aWZpY2F0aW9uTWVzc2FnZVJlcXVlc3QSCgoCaWQYASABKAkSEAoIYWdlbnRfaWQYAiABKAkSMQoMYWdlbnRfdGFyZ2V0GAMgASgLMhsub2N0b21hbmFnZXIudjIuQWdlbnRUYXJnZXQSGwoOYWZ0ZXJfc2VxdWVuY2UYBCABKANIAIgBAUIRCg9fYWZ0ZXJfc2VxdWVuY2UiRgocTm90aWZpY2F0aW9uUmVhZEluc3RydWN0aW9ucxIQCghpdGVtX2lkcxgBIAMoCRIUCgxpbnN0cnVjdGlvbnMYAiABKAkiiAEKFk5vdGlmaWNhdGlvblJlYWR5T2ZmZXISDgoGcHJfdXJsGAEgASgJEgwKBGhlYWQYAiABKAkSOQoGbWV0aG9kGAMgASgOMikub2N0b21hbmFnZXIudjIuRG9tYWluUmVjZWlwdFRhcmdldE1ldGhvZBIVCg1jaGVja2VkX2F0X21zGAQgASgDIqQDCh9SZWFkTm90aWZpY2F0aW9uTWVzc2FnZVJlc3BvbnNlEjQKB21lc3NhZ2UYASABKAsyIy5vY3RvbWFuYWdlci52Mi5Ob3RpZmljYXRpb25NZXNzYWdlEkIKDGluc3RydWN0aW9ucxgCIAMoCzIsLm9jdG9tYW5hZ2VyLnYyLk5vdGlmaWNhdGlvblJlYWRJbnN0cnVjdGlvbnMSGAoQZXZpZGVuY2Vfd2FybmluZxgDIAEoCRIXCgpvYmplY3RfdXJsGAQgASgJSACIAQESJQoYY292ZXJlZF90aHJvdWdoX3NlcXVlbmNlGAUgASgDSAGIAQESHQoQbWVyZ2VfcmVjZWlwdF9pZBgGIAEoCUgCiAEBEhAKCGhhc19tb3JlGAcgASgIEjsKC3JlYWR5X29mZmVyGAggASgLMiYub2N0b21hbmFnZXIudjIuTm90aWZpY2F0aW9uUmVhZHlPZmZlckINCgtfb2JqZWN0X3VybEIbChlfY292ZXJlZF90aHJvdWdoX3NlcXVlbmNlQhMKEV9tZXJnZV9yZWNlaXB0X2lkKrgBCh1Ob3RpZmljYXRpb25VbmF2YWlsYWJsZVJlYXNvbhIvCitOT1RJRklDQVRJT05fVU5BVkFJTEFCTEVfUkVBU09OX1VOU1BFQ0lGSUVEEAASMgouTk9USUZJQ0FUSU9OX1VOQVZBSUxBQkxFX1JFQVNPTl9NSVNTSU5HX1NPVVJDRRABEjIKLk5PVElGSUNBVElPTl9VTkFWQUlMQUJMRV9SRUFTT05fVU5LTk9XTl9TT1VSQ0UQAkJAWj5naXRodWIuY29tL2xhbmVqL29jdG8tbWFuYWdlci9nZW4vb2N0b21hbmFnZXIvdjI7b2N0b21hbmFnZXJ2MmIGcHJvdG8z", [file_octomanager_v2_domain, file_octomanager_v2_issues, file_octomanager_v2_tracking]);
 
 /**
  * Frozen content and exact receipts are separate typed records.
@@ -417,6 +417,12 @@ export type NotificationItem = Message<"octomanager.v2.NotificationItem"> & {
      */
     value: NotificationUnavailableItem;
     case: "unavailable";
+  } | {
+    /**
+     * @generated from field: octomanager.v2.NotificationObservedMergeItem observed_merge = 17;
+     */
+    value: NotificationObservedMergeItem;
+    case: "observedMerge";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -425,9 +431,16 @@ export type NotificationItem = Message<"octomanager.v2.NotificationItem"> & {
   untrustedBody?: string | undefined;
 
   /**
+   * The latest observed GitHub title, available only when explicitly inspecting merge evidence.
+   *
+   * @generated from field: optional string untrusted_pr_title = 21;
+   */
+  untrustedPrTitle?: string | undefined;
+
+  /**
    * Canonical PR context for an applicable check item in an explicit read.
    *
-   * @generated from field: optional string pr_url = 21;
+   * @generated from field: optional string pr_url = 22;
    */
   prUrl?: string | undefined;
 };
@@ -474,6 +487,30 @@ export type NotificationMergeItem = Message<"octomanager.v2.NotificationMergeIte
  */
 export const NotificationMergeItemSchema: GenMessage<NotificationMergeItem> = /*@__PURE__*/
   messageDesc(file_octomanager_v2_notifications, 11);
+
+/**
+ * NotificationObservedMergeItem identifies a GitHub merge observed without a queue outcome.
+ *
+ * @generated from message octomanager.v2.NotificationObservedMergeItem
+ */
+export type NotificationObservedMergeItem = Message<"octomanager.v2.NotificationObservedMergeItem"> & {
+  /**
+   * @generated from field: string pr_url = 1;
+   */
+  prUrl: string;
+
+  /**
+   * @generated from field: string head_sha = 2;
+   */
+  headSha: string;
+};
+
+/**
+ * Describes the message octomanager.v2.NotificationObservedMergeItem.
+ * Use `create(NotificationObservedMergeItemSchema)` to create a new message.
+ */
+export const NotificationObservedMergeItemSchema: GenMessage<NotificationObservedMergeItem> = /*@__PURE__*/
+  messageDesc(file_octomanager_v2_notifications, 12);
 
 /**
  * NotificationIssueItem identifies an issue without forwarding its title or discussion by default.
@@ -526,7 +563,7 @@ export type NotificationIssueItem = Message<"octomanager.v2.NotificationIssueIte
  * Use `create(NotificationIssueItemSchema)` to create a new message.
  */
 export const NotificationIssueItemSchema: GenMessage<NotificationIssueItem> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 12);
+  messageDesc(file_octomanager_v2_notifications, 13);
 
 /**
  * NotificationSubmissionItem retains archived submission identity and state.
@@ -555,7 +592,7 @@ export type NotificationSubmissionItem = Message<"octomanager.v2.NotificationSub
  * Use `create(NotificationSubmissionItemSchema)` to create a new message.
  */
 export const NotificationSubmissionItemSchema: GenMessage<NotificationSubmissionItem> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 13);
+  messageDesc(file_octomanager_v2_notifications, 14);
 
 /**
  * NotificationParticipantsItem describes the current participant roster for a tracked PR.
@@ -584,7 +621,7 @@ export type NotificationParticipantsItem = Message<"octomanager.v2.NotificationP
  * Use `create(NotificationParticipantsItemSchema)` to create a new message.
  */
 export const NotificationParticipantsItemSchema: GenMessage<NotificationParticipantsItem> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 14);
+  messageDesc(file_octomanager_v2_notifications, 15);
 
 /**
  * NotificationReferenceItem preserves explicit access to a discovered reference.
@@ -608,7 +645,7 @@ export type NotificationReferenceItem = Message<"octomanager.v2.NotificationRefe
  * Use `create(NotificationReferenceItemSchema)` to create a new message.
  */
 export const NotificationReferenceItemSchema: GenMessage<NotificationReferenceItem> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 15);
+  messageDesc(file_octomanager_v2_notifications, 16);
 
 /**
  * NotificationUnavailableItem preserves membership when a producer source cannot be resolved.
@@ -632,7 +669,7 @@ export type NotificationUnavailableItem = Message<"octomanager.v2.NotificationUn
  * Use `create(NotificationUnavailableItemSchema)` to create a new message.
  */
 export const NotificationUnavailableItemSchema: GenMessage<NotificationUnavailableItem> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 16);
+  messageDesc(file_octomanager_v2_notifications, 17);
 
 /**
  * GetNotificationMessageRequest selects a frozen public message, including a single direct delivery.
@@ -656,7 +693,7 @@ export type GetNotificationMessageRequest = Message<"octomanager.v2.GetNotificat
  * Use `create(GetNotificationMessageRequestSchema)` to create a new message.
  */
 export const GetNotificationMessageRequestSchema: GenMessage<GetNotificationMessageRequest> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 17);
+  messageDesc(file_octomanager_v2_notifications, 18);
 
 /**
  * GetNotificationMessageResponse returns safe metadata unless full inspection was requested.
@@ -675,7 +712,7 @@ export type GetNotificationMessageResponse = Message<"octomanager.v2.GetNotifica
  * Use `create(GetNotificationMessageResponseSchema)` to create a new message.
  */
 export const GetNotificationMessageResponseSchema: GenMessage<GetNotificationMessageResponse> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 18);
+  messageDesc(file_octomanager_v2_notifications, 19);
 
 /**
  * AcknowledgeNotificationMessageRequest records receipt without accepting contained work.
@@ -709,7 +746,7 @@ export type AcknowledgeNotificationMessageRequest = Message<"octomanager.v2.Ackn
  * Use `create(AcknowledgeNotificationMessageRequestSchema)` to create a new message.
  */
 export const AcknowledgeNotificationMessageRequestSchema: GenMessage<AcknowledgeNotificationMessageRequest> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 19);
+  messageDesc(file_octomanager_v2_notifications, 20);
 
 /**
  * AcknowledgeNotificationMessageResponse retains the exact message and updated member receipts.
@@ -728,10 +765,10 @@ export type AcknowledgeNotificationMessageResponse = Message<"octomanager.v2.Ack
  * Use `create(AcknowledgeNotificationMessageResponseSchema)` to create a new message.
  */
 export const AcknowledgeNotificationMessageResponseSchema: GenMessage<AcknowledgeNotificationMessageResponse> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 20);
+  messageDesc(file_octomanager_v2_notifications, 21);
 
 /**
- * ReadNotificationMessageRequest retrieves evidence and records delivery for the original members.
+ * ReadNotificationMessageRequest selects a GitHub PR or issue URL, or an existing receipt ID.
  *
  * @generated from message octomanager.v2.ReadNotificationMessageRequest
  */
@@ -750,6 +787,13 @@ export type ReadNotificationMessageRequest = Message<"octomanager.v2.ReadNotific
    * @generated from field: octomanager.v2.AgentTarget agent_target = 3;
    */
   agentTarget?: AgentTarget | undefined;
+
+  /**
+   * Continue an object read after the covered inbox sequence returned by the preceding page.
+   *
+   * @generated from field: optional int64 after_sequence = 4;
+   */
+  afterSequence?: bigint | undefined;
 };
 
 /**
@@ -757,7 +801,7 @@ export type ReadNotificationMessageRequest = Message<"octomanager.v2.ReadNotific
  * Use `create(ReadNotificationMessageRequestSchema)` to create a new message.
  */
 export const ReadNotificationMessageRequestSchema: GenMessage<ReadNotificationMessageRequest> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 21);
+  messageDesc(file_octomanager_v2_notifications, 22);
 
 /**
  * NotificationReadInstructions supplies current operator policy scoped to an original item.
@@ -781,7 +825,7 @@ export type NotificationReadInstructions = Message<"octomanager.v2.NotificationR
  * Use `create(NotificationReadInstructionsSchema)` to create a new message.
  */
 export const NotificationReadInstructionsSchema: GenMessage<NotificationReadInstructions> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 22);
+  messageDesc(file_octomanager_v2_notifications, 23);
 
 /**
  * NotificationReadyOffer identifies an owner merge option confirmed by the coordinator's last eligibility check.
@@ -815,7 +859,7 @@ export type NotificationReadyOffer = Message<"octomanager.v2.NotificationReadyOf
  * Use `create(NotificationReadyOfferSchema)` to create a new message.
  */
 export const NotificationReadyOfferSchema: GenMessage<NotificationReadyOffer> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 23);
+  messageDesc(file_octomanager_v2_notifications, 24);
 
 /**
  * ReadNotificationMessageResponse returns all evidence without accepting, resolving or merging work.
@@ -839,7 +883,37 @@ export type ReadNotificationMessageResponse = Message<"octomanager.v2.ReadNotifi
   evidenceWarning: string;
 
   /**
-   * @generated from field: octomanager.v2.NotificationReadyOffer ready_offer = 4;
+   * Canonical GitHub object URL on an object read.
+   *
+   * @generated from field: optional string object_url = 4;
+   */
+  objectUrl?: string | undefined;
+
+  /**
+   * Largest inbox sequence in the returned object snapshot.
+   *
+   * @generated from field: optional int64 covered_through_sequence = 5;
+   */
+  coveredThroughSequence?: bigint | undefined;
+
+  /**
+   * Current frozen offer for this object from a received digest or a digest covered by this page.
+   *
+   * @generated from field: optional string merge_receipt_id = 6;
+   */
+  mergeReceiptId?: string | undefined;
+
+  /**
+   * Additional applicable items follow the covered sequence.
+   *
+   * @generated from field: bool has_more = 7;
+   */
+  hasMore: boolean;
+
+  /**
+   * Current verified merge facts for the frozen offer.
+   *
+   * @generated from field: octomanager.v2.NotificationReadyOffer ready_offer = 8;
    */
   readyOffer?: NotificationReadyOffer | undefined;
 };
@@ -849,7 +923,7 @@ export type ReadNotificationMessageResponse = Message<"octomanager.v2.ReadNotifi
  * Use `create(ReadNotificationMessageResponseSchema)` to create a new message.
  */
 export const ReadNotificationMessageResponseSchema: GenMessage<ReadNotificationMessageResponse> = /*@__PURE__*/
-  messageDesc(file_octomanager_v2_notifications, 24);
+  messageDesc(file_octomanager_v2_notifications, 25);
 
 /**
  * NotificationUnavailableReason distinguishes missing history from an unrecognized legacy source.

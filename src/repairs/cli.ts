@@ -66,7 +66,7 @@ export async function repairsCLI(parsed: ReturnType<typeof parseCommand>): Promi
     if (values.json === true) printResult(parsed, toJson(RequestRebaseResponseSchema, response));
     else
       console.log(
-        `Rebase requested for ${label(values.url ?? "PR")}. Follow progress in Tracking or with octo-manager repairs.`,
+        `Rebase requested for ${label(values.url ?? "PR")}. Follow progress in Tracking or with publisher repairs.`,
       );
   } else {
     const response = await client.listRepairs({});

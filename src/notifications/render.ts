@@ -1,6 +1,6 @@
-import type { MessagePresentation, ReceiptTarget } from "../merging/receipt-types.js";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import type { MessagePresentation, ReceiptTarget } from "../merging/receipt-types.js";
 import {
   noticeView,
   renderReference,
@@ -8,9 +8,9 @@ import {
   type NoticeView,
   type SafeNotice,
 } from "../security/notifications.js";
-import { shortId } from "../tracking/identifiers.js";
 import type { AgentMessage } from "../tracking/inbox.js";
 import { EntryState } from "../merging/contracts.js";
+import { shortId } from "../tracking/identifiers.js";
 
 export function quoteReceiptArgument(value: string): string {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
@@ -18,19 +18,21 @@ export function quoteReceiptArgument(value: string): string {
 
 const defaultDirectory = () => join(homedir(), ".local/state/octo-manager");
 
-export function receiptCommand(verb: "read" | "merge", id: string, directory: string): string {
+export function receiptCommand(verb: "merge", id: string, directory: string): string {
   const args = resolve(directory) === defaultDirectory() ? id : `${id} --state ${quoteReceiptArgument(directory)}`;
-  return `octo-manager ${verb} ${args}`;
-}
-
-function readFooter(id: string, directory: string): string {
-  const command = receiptCommand("read", id, directory);
-  const fence = "`".repeat(1 + Math.max(0, ...[...command.matchAll(/`+/gu)].map((match) => match[0].length)));
-  return `${fence}${command}${fence}`;
+  return `publisher ${verb} ${args}`;
 }
 
 function heading(view: NoticeView): string {
-  return `${renderReference(view.reference)} · ${view.title}`;
+  const outcome = view.merged ? "**Merged**" : view.title;
+  const url = view.group.url;
+  if (url === undefined) return view.merged ? outcome : `${view.group.label} · ${outcome}`;
+  const [, owner, repository, , number] = new URL(url).pathname.split("/");
+  return `${outcome} · ${renderReference({ label: `${owner ?? ""}/${repository ?? ""} #${number ?? ""}`, url })}`;
+}
+
+function deliveryMarker(id: string): string {
+  return `<!-- publisher-receipt:${id} -->`;
 }
 
 function mergeRouting(notices: readonly (SafeNotice | undefined)[]): string[] {
@@ -50,11 +52,13 @@ function mergeRouting(notices: readonly (SafeNotice | undefined)[]): string[] {
   return [`Merge updates were addressed to this session as ${role}.`];
 }
 
-export function renderDirectNotice(notice: SafeNotice, id: string, directory = defaultDirectory()): string {
+export function renderDirectNotice(notice: SafeNotice, id: string): string {
+  const view = noticeView(notice, "");
   return [
-    heading(noticeView(notice, "")),
+    heading(view),
     ...mergeRouting([notice]),
-    readFooter(notice.references?.message ?? shortId(id), directory),
+    ...(view.group.url === undefined ? [`Publisher notice ${notice.references?.message ?? shortId(id)}`] : []),
+    deliveryMarker(id),
   ].join("\n");
 }
 
@@ -85,7 +89,7 @@ export function digestGroups(
         blocked: "Checks complete · merge prerequisites not met",
         feedback_assessment: "Checks complete · Review feedback requires owner assessment",
       }[status];
-    const key = entry.group.url ?? "octo";
+    const key = entry.group.url ?? (notice.kind === "issue" ? notice.subject?.id : undefined) ?? "octo";
     let group = groups.get(key);
     if (!group) {
       group = { reference: entry.group, entries: [], instructions: [] };
@@ -109,7 +113,6 @@ function renderGroup(group: DigestGroup): string {
 
 export function renderDigest(
   messages: AgentMessage[],
-  directory: string,
   receiptId: string,
   presentation?: (message: AgentMessage) => MessagePresentation,
 ): { body: string; messageIds: string[]; mergeTarget?: ReceiptTarget } {
@@ -130,7 +133,8 @@ export function renderDigest(
     return [
       ...groups.map(renderGroup),
       ...mergeRouting(rows.map((message) => message.notice)),
-      readFooter(shortId(receiptId), directory),
+      ...(groups.some((group) => group.reference.url === undefined) ? [`Publisher notice ${shortId(receiptId)}`] : []),
+      deliveryMarker(receiptId),
     ].join("\n");
   }
   const selected: AgentMessage[] = [];
@@ -147,9 +151,11 @@ export function renderDigest(
   };
 }
 
-// The footer is canonical; the coordinator still verifies the exact full body.
+// Marker and legacy command receipts both require an exact body match.
 export function messageReceiptId(body: string): string | undefined {
   const footer = (body.split("\n").findLast((line) => line.trim() !== "") ?? "").replace(/^Ack: /u, "");
+  const marker = /^<!-- publisher-receipt:([a-f0-9-]{8,36}) -->$/u.exec(footer)?.[1];
+  if (marker !== undefined) return marker;
   const fence = footer.match(/^`+/u)?.[0];
   if (fence === undefined) return undefined;
   const end = footer.indexOf(fence, fence.length);
@@ -157,7 +163,7 @@ export function messageReceiptId(body: string): string | undefined {
   const command = footer.slice(fence.length, end);
   const parts = command.split(" ");
   const id = parts[2];
-  return parts[0] === "octo-manager" &&
+  return (parts[0] === "publisher" || parts[0] === "octo-manager") &&
     (parts[1] === "ack" || parts[1] === "merge" || parts[1] === "read") &&
     id !== undefined &&
     /^[a-f0-9-]{8,36}$/u.test(id)

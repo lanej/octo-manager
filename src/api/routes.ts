@@ -148,7 +148,7 @@ export function schedulerRoutes(application: ApplicationApi, router: ConnectRout
                   r.agentTarget.sessionId,
                   r.agentTarget.endpoint === "" ? undefined : r.agentTarget.endpoint,
                 );
-          return messages.read(r.id, agentId);
+          return messages.read(r.id, agentId, r.afterSequence);
         });
       },
       getNotificationMessage(r) {
@@ -245,6 +245,19 @@ export function schedulerRoutes(application: ApplicationApi, router: ConnectRout
           return {
             policy: wire(DomainRepositoryPolicySchema, policy),
             template: renderTemplate(policy, tier),
+          };
+        });
+      },
+      resolveAgentSession(r) {
+        return trackingOperation(() => {
+          const target = r.target;
+          if (target === undefined) throw new Error("Missing agent session target");
+          return {
+            agentId: tracking.store.sessionAgent(
+              target.harness,
+              target.sessionId,
+              target.endpoint === "" ? undefined : target.endpoint,
+            ),
           };
         });
       },

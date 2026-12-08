@@ -32,6 +32,7 @@ function metadata(value: unknown): PRMetadata {
     throw new Error("Invalid GitHub PR metadata");
   const headRepository = raw["headRepository"];
   const pr = trackingPR({
+    title: raw["title"],
     user: raw["author"],
     head: {
       sha: raw["headRefOid"],
@@ -101,7 +102,7 @@ export class GitHubMetadata {
         return `pr${String(index)}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(repo)}) {
           isPrivate
           pullRequest(number: ${number}) {
-            body state merged mergeable headRefOid baseRefOid baseRefName
+            title body state merged mergeable headRefOid baseRefOid baseRefName
             baseRef { target { oid } }
             author { login }
             headRepository { nameWithOwner }

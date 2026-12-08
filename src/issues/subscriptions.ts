@@ -207,6 +207,7 @@ CREATE TRIGGER IF NOT EXISTS immutable_issue_notification_event BEFORE UPDATE ON
         issueEventId: id,
       };
       this.notifications?.freezeNotice(messageId, notice);
+      const linked = { ...notice, issueUrl: issue.ref.url };
       this.db
         .prepare("INSERT INTO issue_notices VALUES(?,?,?,?,?,?,NULL,?,1)")
         .run(
@@ -214,7 +215,7 @@ CREATE TRIGGER IF NOT EXISTS immutable_issue_notification_event BEFORE UPDATE ON
           messageId,
           issue.id,
           subscription.agentId,
-          this.notifications?.render(messageId, notice) ?? renderDirectNotice(notice, messageId),
+          this.notifications?.render(messageId, linked) ?? renderDirectNotice(linked, messageId),
           this.now(),
           this.now(),
         );

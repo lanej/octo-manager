@@ -80,8 +80,8 @@ export function preparer(
     const directory = await mkdtemp(join(root, "merge-")),
       workspace = options.workspace?.(directory, source, signal) ?? new RebaseWorkspace(directory, source, signal);
     await workspace.prepare();
-    await workspace.git(["config", "user.name", "Octo Manager"]);
-    await workspace.git(["config", "user.email", "octo-manager@localhost"]);
+    await workspace.git(["config", "user.name", "Publisher"]);
+    await workspace.git(["config", "user.email", "publisher@localhost"]);
     await workspace.git(["config", "commit.gpgsign", "false"]);
     await workspace.git(["config", "core.hooksPath", "/dev/null"]);
     let paths = await workspace.rebase();
@@ -102,9 +102,9 @@ export function preparer(
         await workspace.stage([profile.path]);
         await workspace.git([
           "-c",
-          "user.name=Octo Manager",
+          "user.name=Publisher",
           "-c",
-          "user.email=octo-manager@localhost",
+          "user.email=publisher@localhost",
           "commit",
           "-m",
           `chore: update dependency revision to ${operation.prerequisiteCommit.slice(0, 8)}`,

@@ -1,8 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { IssueStage, Waiting } from "../src/issues/contracts.js";
+import { IssueNotificationKind, IssueStage, Waiting } from "../src/issues/contracts.js";
 import { EntryState } from "../src/merging/contracts.js";
 import type { MessagePresentation } from "../src/merging/receipt-types.js";
 import type { AgentMessage } from "../src/notifications/message.js";
@@ -12,7 +11,6 @@ import { NoticeSchema, type SafeNotice } from "../src/security/notifications.js"
 const pr = "https://github.com/owner/repo/pull/42";
 const head = "a".repeat(40);
 const receipt = "1234abcd-1111-4111-8111-111111111111";
-const directory = join(homedir(), ".local/state/octo-manager");
 const target = new URL("../docs/generated/agent-message-examples.md", import.meta.url);
 const id = (index: number) => `${index.toString(16).padStart(8, "0")}-1111-4111-8111-111111111111`;
 const contexts: Record<SafeNotice["kind"], Partial<SafeNotice>> = {
@@ -29,6 +27,8 @@ const contexts: Record<SafeNotice["kind"], Partial<SafeNotice>> = {
   merge: { subject: { kind: "merge_entry", id: id(11) } },
   update: {},
   issue: {
+    issueUrl: "https://github.com/owner/repo/issues/17",
+    issueEventKind: IssueNotificationKind.Comment,
     issueStage: IssueStage.Investigation,
     issueWaiting: Waiting.Clarification,
     subject: { kind: "issue", id: id(12) },
@@ -75,12 +75,13 @@ function message(kind: SafeNotice["kind"], index = 1, override: Partial<SafeNoti
 function quoted(body: string): string {
   return body
     .split("\n")
+    .filter((line) => !line.startsWith("<!-- publisher-receipt:"))
     .map((line) => (line === "" ? ">" : `> ${line}`))
     .join("\n>\n");
 }
 
-function queued(rows: AgentMessage[], state = directory, presentation?: MessagePresentation): string {
-  return renderDigest(rows, state, receipt, presentation === undefined ? undefined : () => presentation).body;
+function queued(rows: AgentMessage[], presentation?: MessagePresentation): string {
+  return renderDigest(rows, receipt, presentation === undefined ? undefined : () => presentation).body;
 }
 
 function headings(bodies: string[]): string {
@@ -102,16 +103,15 @@ export function messageDocumentation(): string {
     "# Agent message examples",
     "## A queued notification",
     quoted(queued([message("review_feedback", 1), message("review_feedback", 2), message("review_feedback", 3)])),
-    "One command retrieves the feedback and records delivery. All examples use illustrative PRs, commits and IDs.",
+    "The linked pull request identifies the object for explicit inspection. All examples use illustrative GitHub references.",
     "## Notice kinds",
-    "Each of these first lines is followed by the same read command shown above.",
     headings([
       ...kinds.map((kind) => queued([message(kind)])),
       queued([message("merge", 1, { mergeState: EntryState.Merged })]),
     ]),
     "## Readiness states",
     "Readiness can replace the usual check completion heading. Reading the message records delivery.",
-    headings(Object.values(readiness).map((status) => queued([message("checks_passed")], directory, { status }))),
+    headings(Object.values(readiness).map((status) => queued([message("checks_passed")], { status }))),
     "## Other layouts",
     "### Several reasons and PRs",
     quoted(
@@ -123,12 +123,8 @@ export function messageDocumentation(): string {
         }),
       ]),
     ),
-    "### PR without a validated commit",
-    quoted(queued([message("review_feedback", 1, { head: "invalid" })])),
-    "### Custom state directory",
-    quoted(queued([message("review_feedback")], "/var/lib/octo demo")),
     "## Direct delivery",
-    "A direct turn contains one item and uses the same heading and read command.",
+    "A direct turn contains one item and uses the same linked heading.",
     quoted(
       renderDirectNotice(
         message("review_feedback").notice ?? {

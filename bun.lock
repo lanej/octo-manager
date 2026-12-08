@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "pi-github",
+      "name": "publisher",
       "dependencies": {
         "@bufbuild/protobuf": "2.17.0",
         "@connectrpc/connect": "2.3.0",

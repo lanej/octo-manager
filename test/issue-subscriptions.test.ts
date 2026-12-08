@@ -153,7 +153,7 @@ test("complete source observations fan out only selected events and retain froze
     f.store.issues.save({ ...f.value, detail: "Another coordinator state" }, "paused", "Another coordinator state");
     expect(inbox(f.store, f.owner.id)).toHaveLength(3);
     const messages = inbox(f.store, f.owner.id);
-    const digest = renderDigest(messages, f.directory, "12345678-1111-1111-1111-111111111111");
+    const digest = renderDigest(messages, "12345678-1111-1111-1111-111111111111");
     expect(digest.body).not.toContain("UNTRUSTED");
     for (const message of inbox(f.store, f.owner.id)) expect(message.notice?.issueRevision).toMatch(/^[a-f0-9]{64}$/u);
     expect(digest.body).not.toContain("Edited title");
@@ -249,7 +249,7 @@ test("legacy defaults, explicit mute and pending mixed selection changes preserv
     f.store.issues.subscriptions.observe(f.value, changed);
     const pending = inbox(f.store, f.observer.id);
     expect(pending).toHaveLength(2);
-    const frozen = renderDigest(pending, f.directory, "12345678-1111-1111-1111-111111111111");
+    const frozen = renderDigest(pending, "12345678-1111-1111-1111-111111111111");
     f.store.issues.atomic(() => f.store.issues.subscriptions.set(f.value, f.observer.id, [Kind.Comment]));
     expect(inbox(f.store, f.observer.id).map((m) => m.notice?.issueEventKind)).toEqual([Kind.Comment]);
     expect(frozen.messageIds).toHaveLength(2);
@@ -1001,7 +1001,7 @@ test("service shutdown is not reported as a provider refresh failure", async () 
   }
 });
 
-test("selected source comments include reconciled Octo posts without adding worker input", async () => {
+test("selected source comments include reconciled Publisher posts without adding worker input", async () => {
   const f = setup();
   let current = observation();
   const options = observerOptions(() => Promise.resolve(current));
@@ -1028,7 +1028,7 @@ test("selected source comments include reconciled Octo posts without adding work
         {
           id: "own",
           revision: "one",
-          author: "Octo",
+          author: "Publisher",
           body: ownBody,
           url: "https://github.com/owner/project/issues/1#own",
         },

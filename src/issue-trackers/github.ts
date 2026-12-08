@@ -4,6 +4,7 @@ import { githubReads } from "../github/reads.js";
 import { checked } from "../merging/contracts.js";
 import type { IssueTracker } from "../issues/ports.js";
 import type { IssueReference, IssueComment } from "../issues/contracts.js";
+import { parseGitHubIssue } from "../github/issue-identity.js";
 
 const item = Type.Object({
   id: Type.Number(),
@@ -34,12 +35,11 @@ export class GitHubIssueTracker implements IssueTracker {
   constructor(private reads: Pick<typeof githubReads, "read" | "post" | "patch"> = githubReads) {}
 
   identify(url: string): IssueReference {
-    const match = /^https:\/\/github.com\/([\w.-]+\/[\w.-]+)\/issues\/([1-9]\d*)\/?$/u.exec(url);
-    if (match?.[1] == null || match[2] == null) throw new Error("Expected a github.com issue URL");
+    const { owner, repository, issue } = parseGitHubIssue(url);
     return {
       provider: this.provider,
-      project: match[1],
-      externalId: match[2],
+      project: `${owner}/${repository}`,
+      externalId: issue,
       url: url.replace(/\/$/u, ""),
     };
   }
@@ -116,22 +116,80 @@ export class GitHubIssueTracker implements IssueTracker {
     return response.html_url;
   }
 
-  async findFollowUp(ref: IssueReference, key: string, signal: AbortSignal) {
+  private async findByMarker(path: string, key: string, signal: AbortSignal, issuesOnly = false) {
     for (let page = 1; page <= 10; page++) {
       const values = checked(
         Type.Array(
           Type.Object({
             html_url: Type.String(),
             body: Type.Union([Type.String(), Type.Null()]),
+            pull_request: Type.Optional(Type.Unknown()),
           }),
         ),
-        await this.reads.read(`${base(ref)}?state=all&per_page=100&page=${String(page)}`, signal),
+        await this.reads.read(`${path}?state=all&per_page=100&page=${String(page)}`, signal),
       );
-      const found = values.find((value) => value.body?.includes(marker(key)) ?? false);
+      const found = values.find(
+        (value) => (!issuesOnly || value.pull_request === undefined) && (value.body?.includes(marker(key)) ?? false),
+      );
       if (found != null) return found.html_url;
       if (values.length < 100) return undefined;
     }
-    throw new Error("Incomplete issue inventory prevents follow-up reconciliation");
+    throw new Error("Incomplete issue inventory prevents write reconciliation");
+  }
+
+  findFollowUp(ref: IssueReference, key: string, signal: AbortSignal) {
+    return this.findByMarker(base(ref), key, signal);
+  }
+
+  findCreatedIssue(project: string, key: string, signal: AbortSignal) {
+    return this.findByMarker(`repos/${project}/issues`, key, signal, true);
+  }
+
+  async createIssue(
+    project: string,
+    key: string,
+    title: string,
+    body: string,
+    signal: AbortSignal,
+    authorize: () => void,
+  ): Promise<string> {
+    const response = checked(
+      Type.Object({ html_url: Type.String() }),
+      await this.reads.post(
+        `repos/${project}/issues`,
+        {
+          title,
+          body: `${body}
+
+${marker(key)}`,
+        },
+        signal,
+        authorize,
+      ),
+    );
+    return response.html_url;
+  }
+
+  async verifyCreatedIssue(
+    project: string,
+    url: string,
+    key: string,
+    title: string,
+    body: string,
+    signal: AbortSignal,
+  ) {
+    const ref = this.identify(url);
+    if (ref.project.toLowerCase() !== project) throw new Error("GitHub returned a different repository");
+    const saved = checked(issueSchema, await this.reads.read(`${base(ref)}/${ref.externalId}`, signal));
+    if (
+      saved.pull_request !== undefined ||
+      saved.title !== title ||
+      saved.body !==
+        `${body}
+
+${marker(key)}`
+    )
+      throw new Error("GitHub issue does not match the submitted report");
   }
 
   async createFollowUp(

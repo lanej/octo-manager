@@ -123,7 +123,16 @@ export function readOutput(response: ReadNotificationMessageResponse, agent: boo
     if (projection)
       return strip({
         ...projection,
-        receiptId: message.id,
+        ...(response.objectUrl === undefined
+          ? { receiptId: message.id }
+          : {
+              objectUrl: response.objectUrl,
+              coveredThroughSequence: response.coveredThroughSequence?.toString(),
+              hasMore: response.hasMore,
+              ...(response.mergeReceiptId === undefined
+                ? {}
+                : { receiptId: response.mergeReceiptId, mergeReceiptId: response.mergeReceiptId }),
+            }),
         instructions: response.instructions.map(({ itemIds, instructions }) => ({ itemIds, instructions })),
         evidenceWarning: response.evidenceWarning,
       });

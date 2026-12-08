@@ -219,15 +219,23 @@ export class NotificationRepository {
   constructor(
     private db: DatabaseSync,
     private now: () => number,
-    private directory: string,
   ) {}
 
   newMessageId(): string {
     return allocateMessageId(this.db);
   }
 
+  private issueUrl(issueId: string | undefined): string | undefined {
+    if (issueId === undefined) return undefined;
+    const url = this.db
+      .prepare("SELECT json_extract(data,'$.ref.url') AS url FROM managed_issues WHERE id=?")
+      .get(issueId)?.["url"];
+    return typeof url === "string" ? url : undefined;
+  }
+
   render(id: string, notice: SafeNotice): string {
-    return renderDirectNotice(this.notice(id) ?? notice, id, this.directory);
+    const frozen = this.notice(id) ?? notice;
+    return renderDirectNotice(notice.issueUrl === undefined ? frozen : { ...frozen, issueUrl: notice.issueUrl }, id);
   }
 
   recoverWorkflows(): void {
@@ -246,6 +254,7 @@ export class NotificationRepository {
       const prId = message.participantPRId ?? message.workflowPRId;
       const pr =
         prId === undefined ? undefined : this.db.prepare("SELECT url FROM tracked_prs WHERE id=?").get(prId)?.["url"];
+      const issueUrl = this.issueUrl(message.issueId);
       const notice: SafeNotice = {
         version: 1,
         kind:
@@ -263,7 +272,14 @@ export class NotificationRepository {
       this.freezeNotice(id, notice);
       this.db
         .prepare("INSERT INTO safe_recovery_messages VALUES(?,?,?,?,?,NULL,?)")
-        .run(nextInboxSequence(this.db), id, message.id, this.render(id, notice), this.now(), this.now());
+        .run(
+          nextInboxSequence(this.db),
+          id,
+          message.id,
+          this.render(id, issueUrl === undefined ? notice : { ...notice, issueUrl }),
+          this.now(),
+          this.now(),
+        );
       this.markReplacement(message.id, id);
     }
   }
@@ -392,6 +408,7 @@ export class NotificationRepository {
       const id = row?.["subject_id"];
       if (typeof id === "string") {
         if (row?.["subject_kind"] === "reference") return { kind: "reference", id };
+        if (id === `pr-merged:${message.workflowPRId}`) return { kind: "observed_merge", id: message.workflowPRId };
         if (row?.["subject_kind"] === "entry")
           return id.startsWith("ready:") ? { kind: "action", id: id.slice(6) } : { kind: "merge", id };
       }
@@ -401,10 +418,12 @@ export class NotificationRepository {
 
   private withNotice(message: AgentMessage): AgentMessage {
     const notice = this.notice(message.id);
+    const issueUrl =
+      notice?.kind === "issue" && notice.issueUrl === undefined ? this.issueUrl(message.issueId) : undefined;
     return {
       ...message,
       source: this.source(message, notice),
-      ...(!notice ? {} : { notice }),
+      ...(!notice ? {} : { notice: issueUrl === undefined ? notice : { ...notice, issueUrl } }),
     };
   }
 

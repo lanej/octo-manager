@@ -145,7 +145,7 @@ test("review, inline and conversation feedback is durable, deduplicated, deliver
           !message.includes("existing parser"),
       ),
     );
-    assert(sent.every((message) => !message.includes("cheap-model") && message.includes("PR #1")));
+    assert(sent.every((message) => !message.includes("cheap-model") && message.includes(`[owner/repo #1](${url})`)));
     assert(store.tracking.actions().every((action) => action.progress.state === ActionState.Open));
     assert(store.tracking.deliveries().every((delivery) => delivery.progress.state === DeliveryState.Delivered));
     await service.close();

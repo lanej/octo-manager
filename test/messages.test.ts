@@ -12,7 +12,7 @@ import { Messages } from "../src/notifications/messages.js";
 import { renderDigest } from "../src/notifications/render.js";
 import { renderNotice } from "../src/security/notifications.js";
 import { EntryState } from "../src/merging/contracts.js";
-import { IssueStage, Waiting, type IssueRecord } from "../src/issues/contracts.js";
+import { IssueNotificationKind, IssueStage, Waiting, type IssueRecord } from "../src/issues/contracts.js";
 import { SubmissionState } from "../src/submissions/contracts.js";
 import { ActionState } from "../src/tracking/types.js";
 import { NotificationUnavailableReason } from "../src/gen/octomanager/v2/notifications_pb.js";
@@ -122,6 +122,95 @@ function issue(ownerId: string): IssueRecord {
   };
 }
 
+test("object reads cover only the recipient's snapshot even when a digest mixes an issue and a PR", async () => {
+  const f = await fixture();
+  try {
+    const trackedIssue = issue(f.pr.ownerAgentId);
+    f.store.issues.save(trackedIssue, "synthetic", attack);
+    const members = f.store.tracking.inbox.list(f.pr.ownerAgentId, 0, false, true).messages;
+    const issueNotice = members.find((row) => row.issueId === trackedIssue.id);
+    if (issueNotice === undefined) throw new Error("Missing issue notice");
+    const digest = f.store.digests.create(f.pr.ownerAgentId, { kind: "codex_queue", socket: "/synthetic" }, (id) =>
+      renderDigest(members, id),
+    );
+    const version = f.store.digests.version(digest.id, digest.revision);
+    expect(version.body).toContain(`[owner/repo #1](${trackedIssue.ref.url})`);
+    expect(version.body).toContain(`[owner/repo #42](${url})`);
+    expect(version.body).not.toContain("publisher read");
+
+    const other = f.store.tracking.registerAgent({ ...f.owner, sessionId: "different-recipient" });
+    expect(f.messages.read(url, other.id).message.items).toEqual([]);
+    const first = f.messages.read(url, f.pr.ownerAgentId);
+    expect(first.objectUrl).toBe(url);
+    expect(first.coveredThroughSequence).toBe(BigInt(members[0]?.sequence ?? 0));
+    expect(first.message.items.map((item) => item.id)).toEqual([f.delivery.id]);
+    expect(f.store.tracking.inbox.get(issueNotice.id)?.acknowledgedAt).toBeUndefined();
+
+    const selectedIssue = f.messages.read(trackedIssue.ref.url, f.pr.ownerAgentId);
+    expect(selectedIssue.coveredThroughSequence).toBe(BigInt(issueNotice.sequence));
+    expect(selectedIssue.message.items.map((item) => item.id)).toEqual([issueNotice.id]);
+    expect(f.store.tracking.inbox.get(issueNotice.id)?.acknowledgedAt).toBeDefined();
+
+    const observation = f.store.tracking.pr(f.pr.id).observation;
+    if (observation === undefined) throw new Error("Missing PR observation");
+    f.store.tracking.observe(f.pr.id, { ...observation, lifecycle: "merged" }, defaultTrackingConfig());
+    const merged = f.store.tracking.inbox.list(f.pr.ownerAgentId, 0, false, true).messages;
+    expect(merged).toHaveLength(1);
+    const mergedNotice = merged[0];
+    if (mergedNotice === undefined) throw new Error("Missing merge notice");
+    expect(mergedNotice.notice?.mergeState).toBe(EntryState.Merged);
+    const next = f.messages.read(url, f.pr.ownerAgentId);
+    expect(next.coveredThroughSequence).toBe(BigInt(mergedNotice.sequence));
+    expect(next.message.items.map((item) => item.id)).toEqual([mergedNotice.id]);
+    expect(f.store.digests.version(digest.id, digest.revision)).toEqual(version);
+  } finally {
+    await f.close();
+  }
+});
+
+test("an issue URL read acknowledges only the evidence in each page", async () => {
+  const f = await fixture();
+  try {
+    const tracked = issue(f.pr.ownerAgentId);
+    f.store.issues.save(tracked, "synthetic", attack);
+    const subscriptions = f.store.issues.subscriptions;
+    subscriptions.set(tracked, f.pr.ownerAgentId, [IssueNotificationKind.Comment]);
+    const initial = {
+      title: "Issue title",
+      body: "Issue body",
+      closed: false,
+      complete: true,
+      comments: [],
+      revision: "1",
+    };
+    subscriptions.observe(tracked, initial);
+    subscriptions.observe(tracked, {
+      ...initial,
+      revision: "2",
+      comments: Array.from({ length: 22 }, (_, index) => ({
+        id: String(index),
+        revision: "1",
+        author: "observer",
+        body: attack,
+        url: tracked.ref.url,
+      })),
+    });
+    const first = f.messages.read(tracked.ref.url, f.pr.ownerAgentId);
+    expect(first.message.items).toHaveLength(20);
+    expect(first.hasMore).toBe(true);
+    expect(first.coveredThroughSequence).toBeDefined();
+    const unread = f.store.tracking.inbox.list(f.pr.ownerAgentId, 0, false, true).messages;
+    expect(unread.filter((row) => row.issueId === tracked.id)).toHaveLength(2);
+    expect(unread.some((row) => row.id === f.delivery.id)).toBe(true);
+    const next = f.messages.read(tracked.ref.url, f.pr.ownerAgentId, first.coveredThroughSequence);
+    expect(next.message.items).toHaveLength(2);
+    expect(next.hasMore).toBe(false);
+    expect(next.message.items.every((item) => item.acknowledgedAtMs !== undefined)).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
 test("one message inspects heterogeneous items and receipts only its frozen membership", async () => {
   const f = await fixture();
   try {
@@ -163,7 +252,7 @@ test("one message inspects heterogeneous items and receipts only its frozen memb
       new Set(["action", "merge", "issue", "submission", "participants"]),
     );
     const envelope = f.store.digests.create(f.pr.ownerAgentId, { kind: "codex_queue", socket: "/synthetic" }, (id) =>
-      renderDigest(members, f.directory, id),
+      renderDigest(members, id),
     );
     const frozen = f.store.digests.version(envelope.id, envelope.revision);
     const safe = f.messages.get(frozen.dispatchId);
@@ -196,6 +285,7 @@ test("one message inspects heterogeneous items and receipts only its frozen memb
           expect(item.source.value.detail[0]?.label).toBe(attack);
           break;
         case "reference":
+        case "observedMerge":
         case "unavailable":
         case undefined:
           throw new Error("Unexpected item kind");
@@ -207,7 +297,7 @@ test("one message inspects heterogeneous items and receipts only its frozen memb
       .list(f.pr.ownerAgentId, 0, false, true)
       .messages.find((item) => item.source?.kind === "merge" && !frozen.messageIds.includes(item.id));
     if (newcomer === undefined) throw new Error("Missing later notice");
-    const revised = f.store.digests.revise(envelope, (id) => renderDigest([newcomer], f.directory, id));
+    const revised = f.store.digests.revise(envelope, (id) => renderDigest([newcomer], id));
     const next = f.store.digests.version(revised.id, revised.revision);
     expect(next.dispatchId).not.toBe(frozen.dispatchId);
     expect(f.messages.get(next.dispatchId).items.map((item) => item.id)).toEqual([newcomer.id]);
@@ -415,7 +505,7 @@ test("oversized evidence fails before any frozen member is receipted", async () 
     const members = f.store.tracking.inbox.list(f.pr.ownerAgentId, 0, false, true).messages;
     expect(members).toHaveLength(10);
     const digest = f.store.digests.create(f.pr.ownerAgentId, { kind: "codex_queue", socket: "/synthetic" }, (id) =>
-      renderDigest(members, f.directory, id),
+      renderDigest(members, id),
     );
     const version = f.store.digests.version(digest.id, digest.revision);
     expect(() => f.messages.read(version.dispatchId, f.pr.ownerAgentId)).toThrow("no receipt recorded");

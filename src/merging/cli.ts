@@ -7,6 +7,7 @@ import { schedulerClient } from "../client.js";
 import { printResult } from "../cli/output.js";
 import type { parseCommand } from "../cli/arguments.js";
 import { Check } from "typebox/value";
+import { sessionTarget } from "../cli/session-identity.js";
 import { checked, CommandSchema, ExpectedCheckNamesSchema, QueueInputSchema, type MergeCommand } from "./contracts.js";
 
 export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promise<boolean> {
@@ -27,7 +28,6 @@ export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promi
       const exact = parsed.checkNames;
       const noCi = values.ci === false;
       if (legacy !== undefined && exact !== undefined) throw new Error("Choose --check or --checks");
-      if (actorId === "") throw new Error("Specify the PR owner's agent ID with --agent-id");
       const checks = exact ?? (legacy ?? "").split(",").filter((name) => name !== "");
       if (noCi && checks.length > 0) throw new Error("Choose expected checks or --no-ci");
       if (!Check(ExpectedCheckNamesSchema, checks) || (!noCi && checks.length === 0))
@@ -99,11 +99,17 @@ export async function mergingCLI(parsed: ReturnType<typeof parseCommand>): Promi
     default:
       return false;
   }
-  checked(CommandSchema, input);
   const directory = resolve(
     values.state ?? process.env["OCTO_MANAGER_STATE"] ?? join(homedir(), ".local/state/octo-manager"),
   );
-  const value = await mergeRequest(schedulerClient(directory), input);
+  const client = schedulerClient(directory);
+  if ("actorId" in input && input.actorId.trim() === "") {
+    if (values["agent-id"] !== undefined) throw new Error("--agent-id requires a nonblank Publisher agent ID.");
+    const target = sessionTarget(values);
+    input.actorId = (await client.resolveAgentSession({ target })).agentId;
+  }
+  checked(CommandSchema, input);
+  const value = await mergeRequest(client, input);
   printResult(parsed, value);
   return true;
 }

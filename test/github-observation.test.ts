@@ -36,11 +36,15 @@ test("production metadata batching brackets all REST collection evidence across 
   const paths: string[] = [];
   const metadata = new GitHubMetadata((query) => {
     queries++;
+    assert.match(query, /pullRequest\(number: \d+\)\s*\{\s*title\b/u);
     const data: Record<string, unknown> = {};
     for (const match of query.matchAll(/(pr\d+): repository/gu)) {
       const alias = match[1];
       assert(alias !== undefined);
-      data[alias] = repository;
+      data[alias] = {
+        ...repository,
+        pullRequest: { ...repository.pullRequest, title: queries === 1 ? "Initial title" : "Latest title" },
+      };
     }
     return Promise.resolve({
       data,
@@ -73,6 +77,7 @@ test("production metadata batching brackets all REST collection evidence across 
     results.every(
       (result) =>
         result.baseSha === "ancestor" &&
+        result.title === "Latest title" &&
         result.targetBase?.sha === "current-target" &&
         result.checks.state === "complete" &&
         result.feedback?.state === "complete" &&

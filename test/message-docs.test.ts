@@ -11,14 +11,13 @@ async function expectStale(output: URL): Promise<void> {
   expect(String(error)).toContain("stale");
 }
 
-test("generated message catalog is current and includes clickable links and one-command examples", async () => {
+test("generated message catalog is current and includes clickable object links", async () => {
   await updateMessageDocumentation(true);
   const text = messageDocumentation();
-  expect(text).toContain(
-    "[PR #42 @ aaaaaaaa](https://github.com/owner/repo/pull/42/commits/" + "a".repeat(40) + ") · Review feedback (3)",
-  );
-  expect(text).toContain("`octo-manager read 1234abcd`");
-  expect(text).toContain("GitHub confirmed merge");
+  expect(text).toContain("Review feedback · [owner/repo #42](https://github.com/owner/repo/pull/42) (3)");
+  expect(text).not.toContain("publisher read");
+  expect(text).toContain("**Merged** · [owner/repo #42](https://github.com/owner/repo/pull/42)");
+  expect(text).toContain("Issue comment · [owner/repo #17](https://github.com/owner/repo/issues/17)");
   expect(text).toContain("A direct turn contains one item");
   expect(text).toContain("Review feedback requires owner assessment");
   expect(text).not.toContain("Inspect:");
@@ -32,7 +31,7 @@ test("freshness check rejects missing or edited examples without rewriting them"
     await updateMessageDocumentation(false, output);
     await updateMessageDocumentation(true, output);
     const current = await readFile(output, "utf8");
-    const stale = current.replace("Review feedback (3)", "Review feedback (999)");
+    const stale = current.replace("pull/42) (3)", "pull/42) (999)");
     expect(stale).not.toBe(current);
     await writeFile(output, stale);
     await expectStale(output);

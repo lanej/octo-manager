@@ -23,8 +23,9 @@ import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { loadTrackingConfig } from "./tracking/config.js";
-import { request, trackingRequest } from "./client.js";
+import { request, schedulerClient, trackingRequest } from "./client.js";
 import { existsSync } from "node:fs";
+import { sessionTarget } from "./cli/session-identity.js";
 import { terminalStates, type JobEvent } from "./jobs/domain.js";
 
 requireBun(process.versions["bun"]);
@@ -70,6 +71,13 @@ async function execute(parsed: ParsedCommand): Promise<void> {
   );
   const command = positionals[0] ?? "",
     argument = positionals[1];
+  if (command === "migrate-repository") {
+    const { verifyRepositoryRename } = await import("./tracking/repository-renames.js");
+    const rename = await verifyRepositoryRename(argument ?? "", positionals[2] ?? "", Number(values["repository-id"]));
+    const { Store } = await import("./coordinator/store.js");
+    printResult(parsed, { ...rename, migrated: Store.migrateTrackedRepository(directory, rename) });
+    return;
+  }
   if (command === "lifecycle") {
     if (argument === "artifact") {
       console.log(JSON.stringify({ expected_identity: artifactIdentity() }));
@@ -225,14 +233,19 @@ async function execute(parsed: ParsedCommand): Promise<void> {
       "acknowledge-message",
     ].includes(command)
   ) {
+    const enrollment = ["track", "register-agent", "assign"].includes(command)
+      ? sessionTarget(values, false)
+      : undefined;
+    const agentId =
+      command === "inbox" && values["agent-id"] === undefined
+        ? (await schedulerClient(directory).resolveAgentSession({ target: sessionTarget(values) })).agentId
+        : values["agent-id"];
     result = await trackingRequest(directory, command, id, {
       full: parsed.output.full,
       cwd: values.cwd ?? process.cwd(),
       ...(values.url === undefined ? {} : { url: values.url }),
-      ...(values.harness === undefined ? {} : { harness: values.harness }),
-      ...(values.endpoint === undefined ? {} : { endpoint: values.endpoint }),
-      ...(values["thread-id"] === undefined ? {} : { sessionId: values["thread-id"] }),
-      ...(values["agent-id"] === undefined ? {} : { agentId: values["agent-id"] }),
+      ...(enrollment === undefined ? {} : { ...enrollment, endpoint: values.endpoint ?? "local" }),
+      ...(agentId === undefined ? {} : { agentId }),
       ...(values.after === undefined ? {} : { after: values.after }),
       ...(values["applicable-only"] === undefined ? {} : { applicableOnly: values["applicable-only"] }),
       ...(values["include-acknowledged"] === undefined ? {} : { includeAcknowledged: values["include-acknowledged"] }),

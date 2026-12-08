@@ -1,6 +1,6 @@
 # PR monitoring retirement
 
-Octo retires GitHub polling independently of durable notification delivery. A closed PR can finish its existing check watches, then move into history without waiting for its owner to return. Existing message receipts and action progress remain separate.
+Publisher retires GitHub polling independently of durable notification delivery. A closed PR can finish its existing check watches, then move into history without waiting for its owner to return. Existing message receipts and action progress remain separate.
 
 | State | Meaning |
 | --- | --- |
@@ -15,7 +15,7 @@ The coordinator fences observations by tracking epoch so a delayed response cann
 
 ## Notification-driven reactivation
 
-One GitHub.com account-wide poller reads notifications through existing `gh` credentials. It includes read threads, preserves GitHub read/unread and subscription settings, uses conditional requests and obeys polling/rate-limit headers. Only already enrolled, automatically archived PRs are candidates. Octo fetches authoritative PR state before resuming monitoring and retains the existing agent owner; an arbitrary notification URL cannot enroll another PR or redirect a read.
+One GitHub.com account-wide poller reads notifications through existing `gh` credentials. It includes read threads, preserves GitHub read/unread and subscription settings, uses conditional requests and obeys polling/rate-limit headers. Only already enrolled, automatically archived PRs are candidates. Publisher fetches authoritative PR state before resuming monitoring and retains the existing agent owner; an arbitrary notification URL cannot enroll another PR or redirect a read.
 
 Cursors are account-scoped and persisted. Completed scan watermarks advance only after all pages are durably processed. Bounded page batches retain their next page and use an overlap window; thread/update identities deduplicate replay. Refresh requests are persisted with revision fences, survive restart, and retry unavailable PR reads. A conditional `304` does not create work. Access failures are retained and shown in Activity without resetting retirement or flooding repeated identical errors.
 

@@ -469,7 +469,7 @@ export class DigestService {
   private draft(agent: AgentRef, transport: QueueTransport): Digest | undefined {
     const messages = this.pending(agent.id);
     if (messages.length === 0) return undefined;
-    const render = (receiptId: string) => renderDigest(messages, this.directory, receiptId, this.options.presentation);
+    const render = (receiptId: string) => renderDigest(messages, receiptId, this.options.presentation);
     const active = this.store.active(agent.id);
     return !active ? this.store.create(agent.id, transport, render) : this.store.revise(active, render);
   }
@@ -501,7 +501,7 @@ export class DigestService {
               queueId: item.queueId,
             });
             if (active?.id === known.id || known.cleanupPending)
-              throw new Error("Managed queue content was edited outside Octo");
+              throw new Error("Managed queue content was edited outside Publisher");
             continue;
           }
           if (terminal(known)) await this.cancel(connection, agent, item, known.id, "received or cancelled digest");
@@ -633,9 +633,7 @@ export class DigestService {
           });
         return;
       }
-      active = this.store.revise(active, (receiptId) =>
-        renderDigest(messages, this.directory, receiptId, this.options.presentation),
-      );
+      active = this.store.revise(active, (receiptId) => renderDigest(messages, receiptId, this.options.presentation));
       let version = this.store.version(active.id, active.revision);
       if (keep && keep.version.revision === version.revision) {
         const hadError = active.error !== undefined;
@@ -674,9 +672,7 @@ export class DigestService {
         });
         return;
       }
-      active = this.store.revise(active, (receiptId) =>
-        renderDigest(latest, this.directory, receiptId, this.options.presentation),
-      );
+      active = this.store.revise(active, (receiptId) => renderDigest(latest, receiptId, this.options.presentation));
       version = this.store.version(active.id, active.revision);
       const operation = "queue_enqueue";
       this.store.save({ ...active, state: State.Enqueueing, nextCheckAt: this.now() }, operation + "_started", {

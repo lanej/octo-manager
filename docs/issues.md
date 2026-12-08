@@ -1,6 +1,6 @@
 # Issue lifecycle
 
-Octo coordinates explicitly enrolled issues through investigation, implementation, testing, review, and acceptance verification. The issue application owns lifecycle decisions and evidence. Issue trackers, agent dispatchers, workspaces, and code hosts are separate ports; GitHub issues and Codex app-server are the installed adapters. A different tracker does not require replacing GitHub PR coordination. The coordinator owns tracker writes and publication; agents operate in isolated local checkouts.
+Publisher coordinates explicitly enrolled issues through investigation, implementation, testing, review, and acceptance verification. The issue application owns lifecycle decisions and evidence. Issue trackers, agent dispatchers, workspaces, and code hosts are separate ports; GitHub issues and Codex app-server are the installed adapters. A different tracker does not require replacing GitHub PR coordination. The coordinator owns tracker writes and publication; agents operate in isolated local checkouts.
 
 ## Repository configuration
 
@@ -39,23 +39,33 @@ Assignment `timeout_ms` is independent of clarification timing: it defaults to 3
 
 Implementation, publication, follow-up creation, and merging are separate authority decisions. Existing repository merging policy still controls automatic merging: production does not gain merge authority from an issue approval, comment, or clarification timeout. Changed repository policy invalidates recorded issue approvals. Malformed or unavailable policy blocks work; uncertain cancellation retains the assignment instead of starting another agent.
 
+## Filing a bug
+
+Use the destination repository's template to prepare and review the report. For Studio, print it with `studio bug template`.
+
+```sh
+octo-manager issue file --repo lanej/studio --title "Describe the symptom" --body-file report.md
+```
+
+The command returns the verified GitHub issue URL and request ID. It uses the account selected by `gh auth token --hostname github.com` and works outside a checkout without a running coordinator. If delivery is uncertain, repeat the same command with the reported `--request-id` and unchanged input. Octo looks for the saved issue before it reports success. If GitHub hasn't confirmed the write, inspect the destination before filing a replacement. Use `issue track` separately to start investigation.
+
 ## Commands
 
 Use a registered calling agent identity, through `--agent-id` or `OCTO_MANAGER_AGENT_ID`. Enrollment starts investigation on the shared scheduler. Configuration reloads and tracker observations are local coordinator work; opening the dashboard does not directly poll GitHub.
 
 ```sh
-octo-manager issue track https://github.com/owner/repo/issues/12 --cwd /path/to/repo --agent-id AGENT_ID
-octo-manager issue list
-octo-manager issue show ISSUE_ID --full
+publisher issue track https://github.com/owner/repo/issues/12 --cwd /path/to/repo --agent-id AGENT_ID
+publisher issue list
+publisher issue show ISSUE_ID --full
 # Approvals pin the brief version you inspected.
-octo-manager issue approve ISSUE_ID --brief-version 1
-octo-manager issue answer ISSUE_ID --text 'Keep the existing compatibility behavior.'
-octo-manager issue approve-publication ISSUE_ID --brief-version 1
-octo-manager issue approve-follow-up ISSUE_ID --text ASSIGNMENT_ID
-octo-manager issue pause ISSUE_ID
-octo-manager issue resume ISSUE_ID
-octo-manager issue refresh ISSUE_ID
-octo-manager issue cancel ISSUE_ID
+publisher issue approve ISSUE_ID --brief-version 1
+publisher issue answer ISSUE_ID --text 'Keep the existing compatibility behavior.'
+publisher issue approve-publication ISSUE_ID --brief-version 1
+publisher issue approve-follow-up ISSUE_ID --text ASSIGNMENT_ID
+publisher issue pause ISSUE_ID
+publisher issue resume ISSUE_ID
+publisher issue refresh ISSUE_ID
+publisher issue cancel ISSUE_ID
 ```
 
 Specify `--request-id` when retrying a mutating command after a lost response. Reusing it with different input is rejected. `issue list --offset N` pages twenty issues at a time. `issue show --before SEQUENCE --full` pages retained events; assignment inspection returns the latest ten attempts. Default agent-mode JSON is bounded; `--full` is a read-only inspection option.

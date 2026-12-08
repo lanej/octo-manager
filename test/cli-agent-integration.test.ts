@@ -34,11 +34,17 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
         },
       },
     });
-  async function run(args: string[], agent: boolean) {
+  async function run(args: string[], agent: boolean, threadId = "controlled-thread") {
     const child = Bun.spawn([process.execPath, "src/cli.ts", ...args, "--state", directory], {
       env: {
         ...process.env,
-        CODEX_THREAD_ID: agent ? "controlled-thread" : "",
+        OCTO_MANAGER_AGENT_ID: " ",
+        PI_SESSION_ID: undefined,
+        CLAUDE_CODE_SESSION_ID: undefined,
+        OPENCODE_SESSION_ID: undefined,
+        GEMINI_SESSION_ID: undefined,
+        COPILOT_SESSION_ID: undefined,
+        CODEX_THREAD_ID: agent ? threadId : "",
         OCTO_MANAGER_AGENT: agent ? "" : "0",
       },
       stdout: "pipe",
@@ -60,6 +66,11 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
     const value: unknown = JSON.parse(tracked.output);
     if (!Check(Result, value)) throw new Error("Missing agent response");
     expect(value.pr.url).toBe("https://github.com/o/r/pull/1");
+    const missingOwner = await run(["pr", "ready", value.pr.id, "--head", observation.headSha, "--agent"], false);
+    expect(missingOwner.code).toBe(1);
+    expect(missingOwner.output).toBe("");
+    const diagnostic: unknown = JSON.parse(missingOwner.error);
+    expect(diagnostic).toHaveProperty("error.message", expect.stringContaining("No agent session ID found."));
     const client = schedulerClient(directory);
     await client.refreshTrackedPullRequest({ id: value.pr.id });
     const compact = await run(["pr", "show", value.pr.id], true);
@@ -109,7 +120,11 @@ test("real CLI auto-detects agent JSON, retains explicit JSON/full inspection an
     const mixed = await run([...policyCommand, "--checks", "Linux checks", "--check", "macOS checks"], true);
     expect(mixed.code).toBe(1);
     expect(mixed.error).toContain("Choose --check or --checks");
-    const exact = await run([...policyCommand, ...names.flatMap((name) => ["--check", name])], true);
+    const exact = await run(
+      ["pr", "policy", value.pr.id, ...names.flatMap((name) => ["--check", name])],
+      true,
+      "owner",
+    );
     expect(exact.error).toBe("");
     expect(exact.code).toBe(0);
     expect(coordinator.store.merging.entry(value.pr.id).checks).toEqual(names);

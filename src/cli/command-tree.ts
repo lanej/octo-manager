@@ -99,7 +99,7 @@ export function commandTree(
 ): Command {
   const root = new Command()
     .configureOutput({ writeErr: () => {}, ...output })
-    .name("octo-manager")
+    .name("publisher")
     .description("Track pull requests and coordinate agent work")
     .version("0.1.0")
     .exitOverride();
@@ -142,6 +142,7 @@ export function commandTree(
       if (flags === "--off") option.conflicts("on");
       const required: Record<string, string[]> = {
         track: ["url"],
+        "migrate-repository": ["repository-id"],
         "submit summarize-pr": ["url"],
         rebase: ["url", "profile", "request-id"],
         "merge-ready": ["head"],
@@ -183,9 +184,16 @@ export function commandTree(
       const json = values.json === true || agent || full;
       values.state = resolve(values.state ?? env["OCTO_MANAGER_STATE"] ?? join(homedir(), ".local/state/octo-manager"));
       const environmentThread = env["CODEX_THREAD_ID"],
-        environmentAgent = env["OCTO_MANAGER_AGENT_ID"];
-      if (values["thread-id"] === undefined && environmentThread !== undefined) values["thread-id"] = environmentThread;
-      if (values["agent-id"] === undefined && environmentAgent !== undefined && environmentAgent.trim() !== "")
+        environmentAgent = env["OCTO_MANAGER_AGENT_ID"]?.trim();
+      if (
+        spec.capability !== "merging" &&
+        spec.capability !== "notifications" &&
+        !["track", "register-agent", "assign", "inbox"].includes(spec.route) &&
+        values["thread-id"] === undefined &&
+        environmentThread !== undefined
+      )
+        values["thread-id"] = environmentThread;
+      if (values["agent-id"] === undefined && environmentAgent !== undefined && environmentAgent !== "")
         values["agent-id"] = environmentAgent;
       values.json = json;
       return execute({
