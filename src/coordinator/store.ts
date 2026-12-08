@@ -2,6 +2,7 @@ import { Type } from "typebox";
 import { Check } from "typebox/value";
 import { NotificationInputRevision } from "../notifications/input-revision.js";
 import { migrateTracking } from "../tracking/schema.js";
+import { migrateObservationTitle } from "../tracking/observations.js";
 import { NotificationRepository } from "../notifications/repository.js";
 import { migrateAssessments } from "../assessments/schema.js";
 import { AssessmentStore } from "../assessments/store.js";
@@ -142,7 +143,7 @@ export class Store {
       migrateAssessments(this.db);
       this.assessments = new AssessmentStore(this.db, this.now);
       this.assessments.recoverInterrupted();
-      this.notificationRepository = new NotificationRepository(this.db, this.now, directory);
+      this.notificationRepository = new NotificationRepository(this.db, this.now);
       this.tracking = new TrackingStore(
         this.db,
         this.now,
@@ -204,6 +205,7 @@ export class Store {
       migrateMerging(this.db);
       migrateAutoMerge(this.db);
       migrateScheduling(this.db);
+      migrateObservationTitle(this.db);
       this.issues = new IssueStore(this.db, this.now, this.notificationRepository, () => {
         this.wakeDigests?.({ source: "issues", recipients: "all" });
       });

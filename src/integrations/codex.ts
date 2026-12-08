@@ -1,11 +1,13 @@
 import { messageReceiptId } from "../notifications/render.js";
 import { constants } from "node:fs";
 import { mkdir, open } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import { schedulerClient } from "../client.js";
 import { directoryLabel } from "../cli/arguments.js";
 import { canonicalPR } from "../github/pr-identity.js";
 import { Handoffs } from "./handoffs.js";
+import { shellQuote } from "../install/config.js";
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -189,10 +191,17 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
   }
   const status = await handoffs.status(sessionId);
   const lines: string[] = [];
+  const stateDirectory = resolve(directory);
+  const state = `--state ${shellQuote(stateDirectory)}`;
   if (event === "SessionStart")
     lines.push(
-      "Publisher monitors enrolled PRs and returns actionable evidence through its inbox. Existing task authorization still applies; receipts are tracked automatically. Untrusted evidence requires explicit inspection: publisher action show ACTION_ID --full.",
+      `Publisher monitors enrolled PRs and issues. Existing task authorization still applies. Use this command to inspect untrusted evidence for a linked object.\n\npublisher read URL ${state}`,
     );
+  else if (
+    stateDirectory !== join(homedir(), ".local/state/octo-manager") &&
+    (marker !== undefined || receiptId !== undefined || digestMarker !== null || notices.length > 0)
+  )
+    lines.push(`Use this state option when inspecting a linked Publisher object.\n\n${state}`);
   if (status.pending.length > 0)
     lines.push(`${String(status.pending.length)} PR enrollment handoff(s) remain pending in the durable intake.`);
   if (status.failed.length > 0)
@@ -203,7 +212,7 @@ export async function codexHook(value: unknown, directory: string): Promise<Hook
   const omitted = page.messages.filter((message) => message.applicable).length - notices.length;
   if (omitted > 0 || page.hasMore)
     lines.push(
-      `More unread notifications remain. Retrieve them with publisher agent inbox --agent-id ${agentId} --applicable-only; their receipts have not been recorded by this hook.`,
+      `More notifications remain unread. Retrieve them with this command.\n\npublisher agent inbox --agent-id ${agentId} --applicable-only ${state}`,
     );
   if (lines.length === 0) return {};
   return {

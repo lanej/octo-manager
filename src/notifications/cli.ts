@@ -38,11 +38,21 @@ export async function notificationsCLI(parsed: ReturnType<typeof parseCommand>):
     ),
     client = schedulerClient(directory);
   if (command === "ack" || command === "merge" || command === "read") {
-    if (id === undefined || id === "") throw new Error(`${command} requires a message receipt ID`);
+    if (id === undefined || id === "")
+      throw new Error(
+        `${command} requires ${command === "read" ? "a PR or issue URL or a receipt ID" : "a message receipt ID"}`,
+      );
     const agentId = values["agent-id"];
     const request = agentId === undefined ? { agentTarget: sessionTarget(values) } : { agentId };
     if (command === "read") {
-      const response = await client.readNotificationMessage({ id, ...request });
+      const after = values.after;
+      if (after !== undefined && (!/^\d+$/u.test(after) || !Number.isSafeInteger(Number(after))))
+        throw new Error("Invalid inbox sequence");
+      const response = await client.readNotificationMessage({
+        id,
+        ...request,
+        ...(after === undefined ? {} : { afterSequence: BigInt(after) }),
+      });
       if (response.message === undefined) throw new Error("Missing message read result");
       printResult({ ...parsed, output: { ...parsed.output, full: true } }, readOutput(response, parsed.output.agent));
       return true;

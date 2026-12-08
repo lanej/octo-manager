@@ -8,9 +8,9 @@ Queue reconciliation permits up to four recipients at once and serializes all wo
 
 Queue-mode Codex endpoints receive one pending digest per agent. PR feedback and optional submission callbacks share this delivery path; publication remains opt-in. Individual inbox messages and their evidence remain immutable. The digest groups current applicable unread items by PR, preserving distinct typed statuses without forwarding external prose or model analysis. Per-action and per-assessment identifiers remain available through explicit typed inspection. Each revision fits 20 items and 6,000 UTF-8 bytes; unread overflow advances after receipt.
 
-Queued bodies contain linked PR/commit headings, fixed reasons, optional item counts and one `publisher read ID` command. Matching headings and reasons share a count; all original members remain independently tracked. Merge confirmations include one routing explanation identifying whether the session was addressed as a PR owner, subscriber, or both. That role is frozen when the notice is created; later reassignment does not rewrite historical delivery evidence. Assessment, individual IDs and instructions remain available through retrieval rather than repeated in the notification. Grouping uses typed views, not stored prose.
+Queued notices show linked PR or issue references, fixed reasons and optional item counts. Matching headings and reasons share a count; all original members remain independently tracked. Merge confirmations include one routing explanation identifying whether the session was addressed as a PR owner, subscriber, or both. That role is frozen when the notice is created; later reassignment does not rewrite historical delivery evidence. Assessment, individual IDs and instructions remain available through retrieval rather than repeated in the notification. Grouping uses typed views, not stored prose.
 
-Merge confirmations distinguish an observed external merge, which reconciles Publisher's workflow state, from a merge matched to Publisher's confirmed operation and commit. Observing a merge does not establish its age or the external actor. Older notices without origin evidence retain the generic GitHub-confirmed label. Frozen individual bodies, digest revisions and their receipts remain unchanged across renderer upgrades.
+Merge confirmations lead with **Merged** and link to the PR. Receipt inspection can distinguish an observed external merge from a merge matched to Publisher's confirmed operation and commit. A merge without origin evidence has the generic GitHub-confirmed inspection label. Frozen individual bodies, digest revisions and their receipts remain unchanged across renderer upgrades.
 
 New merge-origin metadata is optional in stored safe notices, so existing notices remain readable without rewriting them. Older coordinators whose strict notice decoder does not recognize `mergeOrigin` cannot read newly created notices with that field; preserve a database backup when planning a downgrade across this format change.
 
@@ -52,10 +52,10 @@ The notification capability owns these records and transport reconciliation. Pro
 
 ## Inspection and receipt
 
-Agent-facing messages carry one opaque ID for their exact frozen membership. Each distinct linked PR/commit and reason uses one line, optionally with an item count. The footer is one command:
+Agent-facing messages use one line per linked object and reason, optionally with an item count. Use the linked URL for explicit evidence inspection:
 
 ```sh
-publisher read RECEIPT_ID
+publisher read https://github.com/owner/repo/pull/42
 ```
 
 `publisher message RECEIPT_ID` returns the generic message and every typed item as safe metadata. The same interface supports a one-item direct delivery. `--full` explicitly includes untrusted producer detail and original text; neither inspection mode acknowledges or resolves work. Individual tracking IDs stay out of the unsolicited digest. Receipt output confirms one ID and item count; full item inspection remains separate.
@@ -75,7 +75,7 @@ Use `--state DIRECTORY` for an alternate coordinator. Short unique digest and re
 The optional Codex hook acknowledges an exact incoming digest body before unread recovery. Automatic native history reconciliation also works without hooks. Neither path accepts or resolves the underlying actions. There is no model call, new agent session, setting change or mandatory PR submission in this path.
 
 
-`read ID` retrieves all evidence and current scoped operator instructions while recording receipt. It does not accept, resolve or merge work. The read result bypasses ordinary compact truncation and labels external content as untrusted. `message ID` remains read-only.
+`read URL` retrieves current applicable items and scoped operator instructions for the caller and the linked object. It records receipt for those items. The read result bypasses ordinary compact truncation and labels external content as untrusted. `message ID` remains read-only.
 
 `ack ID` uses the generic message interface and prints one receipt confirmation and item count. The administrative digest receipt RPC retains its member summaries, applicability, PR/owner/role metadata and revision information. Agent compatibility commands preserve every returned member and complete identifiers; the non-agent presentation retains its existing bounds. Neither form echoes original bodies or the journal merely to acknowledge receipt. Use `message ID` for typed item inspection, `--full` deliberately for untrusted text, and administrative digest inspection for revision/journal history. See the [message content catalog](agent-messages.md).
 

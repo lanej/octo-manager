@@ -5,11 +5,17 @@ import { revisionEvidence } from "./evidence.js";
 import { prLifecycle, type PRLifecycle } from "./states.js";
 import type { CheckObservation, ObservationInput, PRObservation } from "./types.js";
 
+export function migrateObservationTitle(db: DatabaseSync): void {
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('pr_observations') WHERE name='title'").get())
+    db.exec("ALTER TABLE pr_observations ADD COLUMN title TEXT");
+}
+
 export type ReferenceObservation = Pick<PRObservation, "description" | "feedback">;
 
 export interface ObservationRepository {
   reference(prId: string): ReferenceObservation | undefined;
   head(prId: string): string | undefined;
+  title(prId: string): string | undefined;
   append(prId: string, input: ObservationInput): PRObservation;
   latest(prId: string): PRObservation | undefined;
   lifecycle(id: number): PRLifecycle;
@@ -20,6 +26,7 @@ export interface ObservationRepository {
 export class SQLiteObservationRepository implements ObservationRepository {
   private latestStatement: StatementSync | undefined;
   private headStatement: StatementSync | undefined;
+  private titleStatement: StatementSync | undefined;
   private referenceStatement: StatementSync | undefined;
 
   constructor(private readonly db: DatabaseSync) {}
@@ -29,7 +36,7 @@ export class SQLiteObservationRepository implements ObservationRepository {
     const reviews = storedReviews(input.reviews);
     const result = this.db
       .prepare(
-        "INSERT INTO pr_observations(pr_id,observed_at_ms,head_sha,base_sha,lifecycle,mergeability,checks_state,checks_json,reviews_state,reviews_json,target_base_json,feedback_json,workflow_runs_json,description) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO pr_observations(pr_id,observed_at_ms,head_sha,base_sha,lifecycle,mergeability,checks_state,checks_json,reviews_state,reviews_json,target_base_json,feedback_json,workflow_runs_json,description,title) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       )
       .run(
         prId,
@@ -49,6 +56,7 @@ export class SQLiteObservationRepository implements ObservationRepository {
         input.feedback === undefined ? null : JSON.stringify(input.feedback),
         input.workflows === undefined ? null : JSON.stringify(input.workflows),
         input.description ?? null,
+        input.title ?? null,
       );
     return {
       ...input,
@@ -71,6 +79,14 @@ export class SQLiteObservationRepository implements ObservationRepository {
       "SELECT head_sha FROM pr_observations WHERE pr_id=? ORDER BY id DESC LIMIT 1",
     )).get(prId);
     return !row ? undefined : text(row["head_sha"]);
+  }
+
+  title(prId: string): string | undefined {
+    const row = (this.titleStatement ??= this.db.prepare(
+      "SELECT title FROM pr_observations WHERE pr_id=? ORDER BY id DESC LIMIT 1",
+    )).get(prId);
+    const title = row?.["title"];
+    return typeof title === "string" ? title : undefined;
   }
 
   reference(prId: string): ReferenceObservation | undefined {
@@ -118,6 +134,7 @@ export class SQLiteObservationRepository implements ObservationRepository {
       ...(!feedback ? {} : { feedback }),
       ...(!workflows ? {} : { workflows }),
       ...(typeof row["description"] === "string" ? { description: row["description"] } : {}),
+      ...(typeof row["title"] === "string" ? { title: row["title"] } : {}),
     };
   }
 }

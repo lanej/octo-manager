@@ -336,7 +336,7 @@ test("coordinator combines both producers and atomically receipts exact members 
     if (digest === undefined) throw new Error("No shared digest");
     const version = coordinator.store.digests.version(digest.id, digest.revision);
     expect(version.messageIds).toHaveLength(2);
-    expect(version.body).toContain(`\`publisher read ${shortId(version.dispatchId)}`);
+    expect(version.body).not.toContain("publisher read");
     expect(version.body).not.toContain(actor.id);
     expect(slot?.body).toBe(version.body);
     expect(directCalls).toBe(0);
@@ -365,7 +365,7 @@ test("coordinator combines both producers and atomically receipts exact members 
         hook_event_name: "UserPromptSubmit",
         session_id: owner.sessionId,
         cwd: "/fixture/project",
-        prompt: version.body + " changed",
+        prompt: "Changed digest\n" + version.body,
       },
       directory,
     );
@@ -386,7 +386,7 @@ test("coordinator combines both producers and atomically receipts exact members 
       },
       directory,
     );
-    expect(hookResult.output).toBeUndefined();
+    expect(JSON.stringify(hookResult.output)).toContain(`--state '${directory}'`);
     for (let index = 0; index < 200; index++)
       coordinator.store.digests.event(actor.id, digest.id, "synthetic_history", {
         detail: "historical event ".repeat(100),

@@ -93,7 +93,7 @@ test("subscription catchup is idempotent, roster changes supersede chatter and l
       .list(observer.id, 0, false, true)
       .messages.find((item) => item.participantPRId === pr.id);
     if (roster === undefined) throw new Error("Missing roster");
-    expect(roster.body).toContain("publisher read");
+    expect(roster.body).not.toContain("publisher read");
     expect(roster.notice?.role).toBe("observer");
     expect(roster.body).not.toContain("Independent review");
     store.tracking.acknowledgeMessage(roster.id, observer.id);

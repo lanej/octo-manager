@@ -114,6 +114,7 @@ export interface ActionEventContext {
 }
 export interface PRObservation {
   description?: string;
+  title?: string;
   id: number;
   prId: string;
   observedAt: UnixMillis;

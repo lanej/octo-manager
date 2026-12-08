@@ -100,6 +100,8 @@ message NotificationItem {
     NotificationObservedMergeItem observed_merge = 17;
   }
   optional string untrusted_body = 20;
+  // The latest observed GitHub title, available only when explicitly inspecting merge evidence.
+  optional string untrusted_pr_title = 21;
 }
 // NotificationMergeItem identifies an existing merge entry and its current state.
 message NotificationMergeItem {
@@ -175,11 +177,13 @@ message AcknowledgeNotificationMessageResponse {
   NotificationMessage message = 1;
 }
 
-// ReadNotificationMessageRequest retrieves evidence and records delivery for the original members.
+// ReadNotificationMessageRequest selects a GitHub PR or issue URL, or an existing receipt ID.
 message ReadNotificationMessageRequest {
   string id = 1;
   string agent_id = 2;
   AgentTarget agent_target = 3;
+  // Continue an object read after the covered inbox sequence returned by the preceding page.
+  optional int64 after_sequence = 4;
 }
 // NotificationReadInstructions supplies current operator policy scoped to an original item.
 message NotificationReadInstructions {
@@ -191,4 +195,12 @@ message ReadNotificationMessageResponse {
   NotificationMessage message = 1;
   repeated NotificationReadInstructions instructions = 2;
   string evidence_warning = 3;
+  // Canonical GitHub object URL on an object read.
+  optional string object_url = 4;
+  // Largest inbox sequence in the returned object snapshot.
+  optional int64 covered_through_sequence = 5;
+  // Current frozen offer for this object from a received digest or a digest covered by this page.
+  optional string merge_receipt_id = 6;
+  // Additional applicable items follow the covered sequence.
+  bool has_more = 7;
 }

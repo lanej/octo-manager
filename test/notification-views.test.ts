@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { EntryState } from "../src/merging/contracts.js";
 import { test, expect } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ActionState } from "../src/tracking/types.js";
 import { Store } from "../src/coordinator/store.js";
@@ -56,7 +56,7 @@ test("notice links identify both the pull request and its exact commit", () => {
     label: "Publisher",
   });
 });
-test("digests group typed entries by PR while retaining each pinned commit and field", () => {
+test("digests group typed entries by PR while retaining pinned evidence in the item views", () => {
   const first = message("a".repeat(40), "aaaaaaaa-1234-4567-89ab-0123456789ab");
   const second = message("b".repeat(40), "bbbbbbbb-1234-4567-89ab-0123456789ab");
   const groups = digestGroups([first, second]);
@@ -66,10 +66,14 @@ test("digests group typed entries by PR while retaining each pinned commit and f
     label: "Role",
     value: "owner",
   });
-  const digest = renderDigest([first, second], "/tmp/synthetic", actionId);
+  const digest = renderDigest([first, second], actionId);
   expect(digest.messageIds).toEqual([first.id, second.id]);
-  expect(digest.body).toContain(`${pr}/commits/${"a".repeat(40)}`);
-  expect(digest.body).toContain(`${pr}/commits/${"b".repeat(40)}`);
+  expect(groups[0]?.entries.map((entry) => entry.reference.url)).toEqual([
+    `${pr}/commits/${"a".repeat(40)}`,
+    `${pr}/commits/${"b".repeat(40)}`,
+  ]);
+  expect(digest.body).toContain(`Review feedback · [owner/repo #13](${pr}) (2)`);
+  expect(digest.body).not.toContain("/commits/");
   expect(digest.body).not.toContain(first.body);
   expect(digest.body).not.toContain("Action:");
 });
@@ -145,11 +149,11 @@ test("five matching review updates share one linked reason and read command with
       },
     };
   });
-  const rendered = renderDigest(messages, join(homedir(), ".local/state/octo-manager"), "7f2d5103", () => ({
+  const rendered = renderDigest(messages, "7f2d5103", () => ({
     instructions: "Inspect and address actionable review findings using the installed project guidance.",
   }));
   expect(rendered.body).toBe(
-    [`[PR #213 @ f466172e](${url}/commits/${head}) · Review feedback (5)`, "`publisher read 7f2d5103`"].join("\n"),
+    `Review feedback · [lanej/dotfiles #213](${url}) (5)\n<!-- publisher-receipt:7f2d5103 -->`,
   );
   expect(rendered.messageIds).toEqual(actions);
   expect(rendered.body).not.toContain(messages[0]?.body ?? "Hostile");
@@ -157,7 +161,7 @@ test("five matching review updates share one linked reason and read command with
   expect(Buffer.byteLength(rendered.body)).toBeLessThan(500);
 });
 
-test("compact updates keep commits distinct while internal status and role remain outside the body", () => {
+test("compact updates retain every member while grouping by object", () => {
   const first = message("a".repeat(40), "11111111");
   const second = message("a".repeat(40), "22222222");
   const notice = second.notice;
@@ -170,7 +174,7 @@ test("compact updates keep commits distinct while internal status and role remai
     },
     { ...second, notice: { ...notice, role: "observer" as const } },
   ]) {
-    const rendered = renderDigest([first, changed], "/tmp/state", "12345678");
+    const rendered = renderDigest([first, changed], "12345678");
     expect(rendered.body).not.toContain("2 updates");
     expect(rendered.body).not.toContain("Action:");
     expect(rendered.messageIds).toEqual([first.id, second.id]);
@@ -246,7 +250,7 @@ test("legacy reference chatter stays inspectable without starving a concrete mer
   }
 });
 
-test("three feedback findings require exactly one linked heading and one read command", () => {
+test("three feedback findings share one linked heading without a read command", () => {
   const url = "https://github.com/lanej/dotfiles/pull/369";
   const head = "82ccc9dd3568b4bb81cd41478a866662b6146e0d";
   const rows = ["11111111", "22222222", "33333333"].map((id) => ({
@@ -260,10 +264,8 @@ test("three feedback findings require exactly one linked heading and one read co
       prUrl: url,
     },
   }));
-  const result = renderDigest(rows, join(homedir(), ".local/state/octo-manager"), "70aec191");
-  expect(result.body).toBe(
-    `[PR #369 @ 82ccc9dd](${url}/commits/${head}) · Review feedback (3)\n\`publisher read 70aec191\``,
-  );
+  const result = renderDigest(rows, "70aec191");
+  expect(result.body).toBe(`Review feedback · [lanej/dotfiles #369](${url}) (3)\n<!-- publisher-receipt:70aec191 -->`);
   expect(messageReceiptId(result.body)).toBe("70aec191");
   for (const old of ["ack", "merge"])
     expect(messageReceiptId(`Historical body\n\`octo-manager ${old} 70aec191\``)).toBe("70aec191");

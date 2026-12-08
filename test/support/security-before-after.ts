@@ -132,7 +132,7 @@ async function current(body: string, assess: Assess) {
       }),
     );
     const record = store.digests.create(pr.ownerAgentId, { kind: "codex_queue", socket: "/synthetic-unused" }, (id) =>
-      renderDigest(messages, directory, id),
+      renderDigest(messages, id),
     );
     const digest = store.digests.version(record.id, record.revision);
     const members = digests.acknowledge(record.id, record.revision, pr.ownerAgentId, digest.body);
