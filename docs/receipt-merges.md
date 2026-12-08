@@ -1,12 +1,8 @@
 # Receipt merges
 
-A single owner readiness notice provides a linked PR and one command:
+A single owner readiness notice identifies the PR.
 
-```markdown
-[PR #38](https://github.com/lanej/octo-manager/pull/38) · Ready
-
-`publisher merge 1b70e435`
-```
+> Ready · [owner/repo #38](https://github.com/owner/repo/pull/38)
 
 `merge ID` records receipt and queues a one-shot request for that notice’s exact head. `ack ID` records receipt without authorizing a merge. `message ID --full` exposes the linked PR, pinned head and merge method for inspection. Both mutation commands use the registered session identity from the environment, with the same explicit overrides. Queued notices link to the PR. An explicit `publisher read URL` retrieves evidence and can return the ID and target of a current digest offer scoped to that PR. A mixed-object offer is available through the object read after the original digest has been received. Administrative inspection can still show the original digest. Observers and messages with multiple owner Ready targets have no merge offer. Other informational updates can share a message with one unambiguous merge target; the explicit merge command acknowledges all frozen members and merges only that target. Other notification kinds do not grant a merge target.
 

@@ -148,8 +148,8 @@ test("invalid hook log levels report a fixed configuration error without logging
   }
 });
 
-test("successful hooks produce no diagnostics with default or disabled logging", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "octo-hook-success-"));
+test("successful hooks advertise the configured evidence endpoint without producing diagnostics", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "octo hook's state-"));
   const coordinator = await createApplicationFixture(directory);
   try {
     await coordinator.start();
@@ -170,6 +170,9 @@ test("successful hooks produce no diagnostics with default or disabled logging",
       const context = output.hookSpecificOutput;
       assert(typeof context === "object" && context !== null && "hookEventName" in context);
       assert.equal(context.hookEventName, "SessionStart");
+      assert("additionalContext" in context && typeof context.additionalContext === "string");
+      const quotedState = directory.replace("hook's", "hook'\"'\"'s");
+      assert(context.additionalContext.includes(`publisher read URL --state '${quotedState}'`));
     }
     await assert.rejects(stat(join(directory, "codex-hook-errors.jsonl")), {
       code: "ENOENT",
@@ -363,7 +366,8 @@ test("native PR attachment survives offline intake, preserves ownership and reco
       hook_event_name: "UserPromptSubmit",
       prompt: incoming.body,
     });
-    assert.equal(received, "");
+    assert(received.includes(`--state '${directory}'`));
+    assert(!received.includes("publisher read"));
     assert(store.inbox.get(incoming.id)?.acknowledgedAt !== undefined);
     assert.equal(store.action(incoming.actionId).progress.state, ActionState.Open);
   } finally {

@@ -8,6 +8,8 @@ Automatic messages link to the PR or issue. To inspect evidence, run `publisher 
 
 Updates created before an object has a URL, such as a submission awaiting input, show a Publisher notice reference for explicit inspection.
 
+For an alternate coordinator, pass its state directory as `--state DIRECTORY`. Codex session-start guidance supplies the configured directory.
+
 A public message belongs to one recipient and contains one or more typed items under one immutable ID. A queued message contains at most 20 items and 6,000 UTF-8 bytes of rendered context; a direct delivery contains one item. Each item retains its own identity, applicability and receipt information. A message may contain several kinds of item and more than one PR.
 
 The frozen membership and original rendered text do not change. New membership or rendered content creates a new message ID. Producer state, item applicability and receipt timestamps are current inspection views and can change without rewriting that delivery. Missing history appears as an unavailable item rather than disappearing from the collection.

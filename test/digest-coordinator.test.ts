@@ -386,7 +386,7 @@ test("coordinator combines both producers and atomically receipts exact members 
       },
       directory,
     );
-    expect(hookResult.output).toBeUndefined();
+    expect(JSON.stringify(hookResult.output)).toContain(`--state '${directory}'`);
     for (let index = 0; index < 200; index++)
       coordinator.store.digests.event(actor.id, digest.id, "synthetic_history", {
         detail: "historical event ".repeat(100),
